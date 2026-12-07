@@ -74,9 +74,7 @@ jobs:
               run: npm run types:check
 
             - name: Lint and format
-              run: |
-                  npm run check:fix
-                  git diff -- .github/workflows/android.yml .github/workflows/installation-tests.yml
+              run: npm run check
 
             - name: Build assets
               run: npm run build
