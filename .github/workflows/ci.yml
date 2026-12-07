@@ -61,6 +61,12 @@ jobs:
             - name: Typecheck
               run: npm run types:check
 
+            - name: Inspect canonical workflow formatting
+              run: |
+                npm run check:fix
+                cat .github/workflows/installation-tests.yml
+                git diff -- .github/workflows/installation-tests.yml
+
             - name: Lint and format
               run: npm run check
 
