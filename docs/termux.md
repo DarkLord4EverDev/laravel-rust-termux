@@ -19,7 +19,7 @@ The setup offers two installation paths:
 1. **Prebuilt binary:** downloads the latest Android ARM64 release asset when one has been published.
 2. **Compile on device:** uses Termux Rust and Cargo to build the application locally.
 
-If the prebuilt asset is missing or unavailable, the installer automatically falls back to on-device compilation. Choose the source option directly with TMO_BUILD_MODE=source, or request the prebuilt option with TMO_BUILD_MODE=binary. For non-interactive installs, source compilation is the default.
+If the prebuilt asset is missing or unavailable, the installer automatically falls back to on-device compilation. Choose the source option directly with LARAVEL_RUST_BUILD_MODE=source, or request the prebuilt option with LARAVEL_RUST_BUILD_MODE=binary. For non-interactive installs, source compilation is the default.
 
 The expected release asset name for Android ARM64 is `laravel-rust-skeleton-aarch64-linux-android`. Until a release publishes that asset, use the source build option.
 
