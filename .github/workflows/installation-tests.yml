@@ -116,7 +116,7 @@ jobs:
               run: |
                   echo "ANDROID_HOME=$ANDROID_HOME"
                   echo "JAVA_HOME=$JAVA_HOME"
-                  NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+                  NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
                   NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
                   test -x "$NDK_CLANG"
                   command -v adb
