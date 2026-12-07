@@ -28,9 +28,9 @@ choose_build_mode() {
   printf '  1) Use a prebuilt Android ARM64 binary (if published)\n'
   printf '  2) Compile on this device with Cargo\n'
   printf 'Select [1/2] (default: 2): '
-  if [ ! -t 0 ]; then printf 'source\n'; return; fi
+  if [ ! -r /dev/tty ]; then printf 'source\n'; return; fi
   local choice
-  read -r choice
+  read -r choice </dev/tty
   case "$choice" in
     1) printf 'binary\n' ;;
     2|'') printf 'source\n' ;;
@@ -62,7 +62,8 @@ if [ "$MODE" = source ]; then
   pkg install -y rust clang make pkg-config
   printf '\nCompiling for this Termux device (this may take a while)...\n'
   cargo build --release --bin "$APP_NAME"
-  install -m 700 "target/release/$APP_NAME" "$APP_BIN"
+  cp "target/release/$APP_NAME" "$APP_BIN"
+  chmod 700 "$APP_BIN"
 fi
 
 if grep -q '^APP_KEY=$' .env; then
