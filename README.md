@@ -1,6 +1,6 @@
 # Laravel Rust for Termux
 
-A community adaptation of the Laravel Rust application skeleton for native development on Android through Termux. Android binaries are cross-compiled by GitHub Actions using the Android NDK; the phone is only the installation and runtime target.
+A community adaptation of the Laravel Rust application skeleton for native development on Android through Termux. Android binaries are cross-compiled by GitHub Actions using the Android NDK; the phone is the installation and runtime target.
 
 > This is an independent, experimental community fork. It is not an official Laravel project.
 
@@ -14,7 +14,9 @@ The installer downloads the CI-built Android binary and frontend assets from Git
 
 ## Build pipeline
 
-The `.github/workflows/android.yml` workflow uses GitHub-hosted Ubuntu runners, the Android SDK/NDK and Rust's `aarch64-linux-android` target. It builds the official frontend dependencies with Vite Plus, cross-compiles the Laravel Rust application, and uploads an artifact. Version tags (`v*`) publish a release archive containing the Android executable and compiled frontend assets.
+The `.github/workflows/ci.yml` workflow runs Rust and frontend checks, builds the frontend assets once, then passes those assets to a single Android ARM64 cross-compilation job. The Android job uses the runner's preinstalled NDK, verifies the AArch64 ELF and Bionic linker, and uploads one release bundle. On matching version tags (`v*`), a separate job publishes that exact artifact and its SHA-256 checksum.
+
+Pull requests receive the same Android cross-build artifact without publishing a release. No Android emulator is used: emulator execution does not reproduce the Termux environment. The resulting binary still needs installation and runtime verification on a physical Termux device.
 
 The output is a Bionic-compatible Android ARM64 build, not a GNU/Linux ARM64 executable.
 
@@ -24,7 +26,7 @@ Laravel Rust is a framework library compiled into the application server binary.
 
 ## Status
 
-The framework and a test application have previously compiled and run on a physical Android ARM64 device. The new GitHub Actions cross-compilation pipeline and its release installer still require CI and device verification. See [docs/termux.md](docs/termux.md) for details.
+The framework and a test application have previously compiled and run on a physical Android ARM64 device. The GitHub Actions cross-compilation pipeline and release installer still require CI and device verification. The optional installation-comparison workflow tests the official CLI on Linux only; it does not claim to validate Termux. See [docs/termux.md](docs/termux.md) for details.
 
 ## Upstream
 

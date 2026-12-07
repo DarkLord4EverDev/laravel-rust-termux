@@ -2,9 +2,9 @@
 
 ## Build and installation model
 
-GitHub Actions builds the application for Android ARM64 using the Android NDK and Rust's `aarch64-linux-android` target. The workflow also builds the official frontend dependencies and packages the executable together with the compiled frontend assets.
+GitHub Actions builds the application for Android ARM64 using the runner's preinstalled Android NDK and Rust's `aarch64-linux-android` target. The frontend job installs the locked npm dependencies, runs its checks and builds production assets once. Those exact assets are passed to the Android build job and packaged with the application executable.
 
-The Termux installer only downloads and installs that release bundle. It does not install Rust, Clang, Node.js, npm, the Android SDK, or the NDK on your phone, and it does not compile anything locally.
+The Termux installer downloads and installs that release bundle. It does not install Rust, Clang, Node.js, npm, the Android SDK, or the NDK on your phone, and it does not compile anything locally.
 
 Laravel Rust's framework is a library compiled into the application server binary. The separate Laravel CLI is a different tool. This project does not invent a replacement `laravel` command.
 
@@ -33,15 +33,19 @@ The source checkout is used for configuration, migrations and runtime files; it 
 
 ## GitHub Actions build
 
-The workflow `.github/workflows/android.yml`:
+The workflow `.github/workflows/ci.yml`:
 
-1. Runs on GitHub-hosted Ubuntu.
-2. Installs the Android SDK and NDK.
-3. Adds Rust target `aarch64-linux-android`.
-4. Builds the official npm dependency tree and Vite Plus frontend.
-5. Cross-compiles the Laravel Rust application with Cargo for Android ARM64.
-6. Uploads a CI artifact for pull requests and branch builds.
-7. On a version tag (`v*`), packages the executable and `public/build` assets and attaches the archive to the GitHub Release.
+1. Runs Rust formatting, Clippy and tests on GitHub-hosted Ubuntu.
+2. Installs the locked frontend dependencies and runs typecheck, lint/format and production build.
+3. Uploads the compiled frontend assets as a short-lived workflow artifact.
+4. Reuses those exact assets in one Android ARM64 cross-compilation job.
+5. Uses the runner's preinstalled Android NDK and Rust target `aarch64-linux-android`.
+6. Verifies the executable is ELF64/AArch64 and requests Android's `/system/bin/linker64`.
+7. Packages the executable, frontend assets and version metadata into one archive.
+8. Uploads the archive for pull requests and branch builds.
+9. On a matching version tag (`vX.Y.Z` matching `Cargo.toml`), downloads that same archive in a separate job, generates `SHA256SUMS`, and publishes a GitHub Release.
+
+There is no Android emulator in the build pipeline. An emulator runs Android userspace but does not reproduce Termux's package prefix, shell, filesystem layout or runtime libraries. CI therefore verifies the target binary statically; actual compatibility must be confirmed on a physical Termux installation.
 
 The release asset name is `laravel-rust-termux-aarch64-linux-android.tar.gz`.
 
@@ -80,7 +84,7 @@ Previously verified on a physical Android ARM64 device using native Termux:
 
 Not yet verified:
 
-- The GitHub Actions Android NDK cross-compilation workflow.
+- The consolidated GitHub Actions Android NDK cross-compilation workflow.
 - The produced release bundle running on a physical Termux device.
 - The release installer downloading and installing that bundle.
 - Vite Plus production assets loading correctly from the packaged release.
@@ -91,7 +95,7 @@ Do not claim Android binary support until the CI cross-build passes and the inst
 
 ## Troubleshooting
 
-- No release asset: check the Android ARM64 GitHub Actions workflow and GitHub Releases.
+- No release asset: check the CI workflow and GitHub Releases.
 - Installer reports unsupported architecture: only 64-bit ARM is currently targeted.
 - Missing database table: rerun the installed binary with `migrate` from the project root.
 - Port already in use: choose another port with `PORT=8001`.

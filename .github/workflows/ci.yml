@@ -2,8 +2,10 @@ name: CI
 
 on:
     push:
-        branches: [main, master, 0.x]
+        branches: [termux, dev/termux, '0.x']
+        tags: ['v*']
     pull_request:
+    workflow_dispatch:
 
 permissions:
     contents: read
@@ -16,6 +18,7 @@ jobs:
     rust:
         name: Rust
         runs-on: ubuntu-24.04
+        timeout-minutes: 30
         env:
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
@@ -23,34 +26,40 @@ jobs:
             DB_CONNECTION: sqlite
 
         steps:
-            - uses: actions/checkout@v7
+            - name: Check out source
+              uses: actions/checkout@v7
 
-            - uses: dtolnay/rust-toolchain@stable
+            - name: Install stable Rust
+              uses: dtolnay/rust-toolchain@stable
               with:
                   components: rustfmt, clippy
 
             - name: Check formatting
-              run: cargo fmt --check
+              run: cargo fmt --all -- --check
 
-            - uses: Swatinem/rust-cache@v2
+            - name: Cache Cargo dependencies and build output
+              uses: Swatinem/rust-cache@v2
               with:
                   cache-on-failure: true
 
-            - name: Lint
-              run: cargo clippy --all-targets -- -D warnings
+            - name: Run Clippy
+              run: cargo clippy --locked --all-targets -- -D warnings
 
-            - name: Test
+            - name: Run tests
               run: |
                   mkdir -p storage/app
-                  cargo test
+                  cargo test --locked
 
     frontend:
         name: Frontend
         runs-on: ubuntu-24.04
+        timeout-minutes: 20
         steps:
-            - uses: actions/checkout@v7
+            - name: Check out source
+              uses: actions/checkout@v7
 
-            - uses: actions/setup-node@v7
+            - name: Set up Node.js
+              uses: actions/setup-node@v7
               with:
                   node-version: 24
                   cache: npm
@@ -64,5 +73,165 @@ jobs:
             - name: Lint and format
               run: npm run check
 
-            - name: Build assets
+            - name: Build production assets
               run: npm run build
+
+            - name: Upload frontend assets for the Android build
+              uses: actions/upload-artifact@v7
+              with:
+                  name: frontend-assets
+                  path: public/build/
+                  if-no-files-found: error
+                  retention-days: 1
+
+    android:
+        name: Android ARM64 (Bionic)
+        needs: frontend
+        runs-on: ubuntu-24.04
+        timeout-minutes: 45
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            ANDROID_API_LEVEL: 24
+
+        steps:
+            - name: Check out source
+              uses: actions/checkout@v7
+
+            - name: Install Rust Android target
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: aarch64-linux-android
+
+            - name: Verify the runner's preinstalled Android NDK
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+                  if [[ -z "$NDK_ROOT" ]]; then
+                      echo "The GitHub runner did not expose ANDROID_NDK_HOME or ANDROID_NDK_ROOT." >&2
+                      exit 1
+                  fi
+
+                  NDK_BIN="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+                  NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+
+                  test -x "$NDK_CLANG" || {
+                      echo "Android NDK compiler not found: $NDK_CLANG" >&2
+                      ls -la "$NDK_ROOT/toolchains/llvm/prebuilt" >&2
+                      exit 1
+                  }
+                  test -x "$NDK_BIN/llvm-ar"
+                  command -v file
+                  command -v readelf
+
+                  echo "$NDK_BIN" >> "$GITHUB_PATH"
+                  {
+                      echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_CLANG"
+                      echo "CC_aarch64_linux_android=$NDK_CLANG"
+                      echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar"
+                  } >> "$GITHUB_ENV"
+
+                  echo "Using preinstalled Android NDK:"
+                  grep '^Pkg.Revision' "$NDK_ROOT/source.properties"
+
+            - name: Cache Android Rust dependencies and build output
+              uses: Swatinem/rust-cache@v2
+              with:
+                  key: android-aarch64-release
+
+            - name: Download the frontend build artifact
+              uses: actions/download-artifact@v8
+              with:
+                  name: frontend-assets
+                  path: public/build
+
+            - name: Build the Android application
+              run: cargo build --locked --release --target aarch64-linux-android --bin laravel-rust-skeleton
+
+            - name: Verify Android ELF and Bionic linker
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  binary="target/aarch64-linux-android/release/laravel-rust-skeleton"
+
+                  test -s "$binary"
+                  file "$binary"
+                  readelf -h "$binary" | grep -q 'Class:.*ELF64'
+                  readelf -h "$binary" | grep -q 'Machine:.*AArch64'
+                  readelf -l "$binary" | grep -q '/system/bin/linker64'
+
+                  echo "Verified 64-bit AArch64 Android ELF using the Bionic linker."
+
+            - name: Assemble and verify release bundle
+              shell: bash
+              run: |
+                  set -euo pipefail
+
+                  version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+                  test -n "$version"
+
+                  if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+                      echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version v$version." >&2
+                      exit 1
+                  fi
+
+                  mkdir -p release/bin release/public
+                  install -m 755 target/aarch64-linux-android/release/laravel-rust-skeleton \
+                      release/bin/laravel-rust-skeleton
+                  cp -a public/build release/public/build
+                  printf '%s\n' "$version" > release/VERSION
+
+                  asset="laravel-rust-termux-aarch64-linux-android.tar.gz"
+                  tar -C release -czf "dist-$asset" .
+                  tar -tzf "dist-$asset"
+                  sha256sum "dist-$asset"
+
+            - name: Upload Android release bundle
+              uses: actions/upload-artifact@v7
+              with:
+                  name: android-arm64-release-bundle
+                  path: dist-laravel-rust-termux-aarch64-linux-android.tar.gz
+                  if-no-files-found: error
+                  retention-days: 7
+
+    release:
+        name: Publish GitHub release
+        needs: android
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - name: Download the tested Android build artifact
+              uses: actions/download-artifact@v8
+              with:
+                  name: android-arm64-release-bundle
+                  path: dist
+
+            - name: Verify release asset and generate checksums
+              working-directory: dist
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  asset="laravel-rust-termux-aarch64-linux-android.tar.gz"
+                  test -s "$asset"
+                  tar -tzf "$asset" >/dev/null
+                  sha256sum "$asset" > SHA256SUMS
+                  sha256sum --check SHA256SUMS
+
+            - name: Create or update GitHub release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  TAG: ${{ github.ref_name }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                      gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+                  else
+                      gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+                          --verify-tag --generate-notes --title "Laravel Rust Termux $TAG"
+                  fi
