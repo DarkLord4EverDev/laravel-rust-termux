@@ -113,13 +113,17 @@ jobs:
             - name: Verify preinstalled Android toolchain
               shell: bash
               run: |
+                  env | sort | grep '^ANDROID_' || true
                   echo "ANDROID_HOME=$ANDROID_HOME"
                   echo "JAVA_HOME=$JAVA_HOME"
+                  ls -la "$ANDROID_HOME"
+                  ls -la "$ANDROID_HOME/ndk" || true
+                  ls -la "$ANDROID_NDK_ROOT" || true
+                  find -L "$ANDROID_HOME" -name 'aarch64-linux-android*-clang' -print | head -n 20
                   NDK_PATTERN="*/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-                  NDK_CLANG="$(find -L "$ANDROID_HOME/ndk" -path "$NDK_PATTERN" -print -quit)"
+                  NDK_CLANG="$(find -L "$ANDROID_HOME" -path "$NDK_PATTERN" -print -quit)"
                   if [ -z "$NDK_CLANG" ]; then
                       echo "Android NDK compiler wrapper not found in the runner's preinstalled SDK."
-                      find -L "$ANDROID_HOME/ndk" -maxdepth 10 -name 'aarch64-linux-android*-clang' -print
                       exit 1
                   fi
                   NDK_BIN="$(dirname "$NDK_CLANG")"
