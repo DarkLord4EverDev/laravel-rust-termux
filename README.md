@@ -14,24 +14,23 @@ Run the hosted installer from Termux:
 
     curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
 
-Or inspect the installer first at https://laravel-rust-termux.pages.dev/install.
+The installer lets you use a published Android ARM64 binary or compile on-device with Cargo. If no compatible release asset exists, it falls back to on-device compilation.
+
+Or clone and install manually:
 
     git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
     cd laravel-rust-termux
     bash scripts/termux-check.sh
     bash scripts/termux-install.sh
-    bash scripts/termux-start.sh
 
-The installer uses Termux's pkg package manager, prepares .env and storage, builds the application, generates an application key if missing, and runs database migrations. The start script binds to localhost by default.
-
-Open http://127.0.0.1:8000 on the device. If that port is already in use, run PORT=8001 bash scripts/termux-start.sh.
+Start the server with bash scripts/termux-start.sh. It binds to localhost by default.
 
 ## Requirements
 
 - Android with Termux installed from a supported source.
 - A 64-bit ARM device is the currently tested target.
 - Network access for cloning and downloading Cargo dependencies.
-- Sufficient free storage for Rust dependencies and build artifacts.
+- Sufficient free storage for Rust dependencies and build artifacts when compiling locally.
 
 ## Documentation
 
