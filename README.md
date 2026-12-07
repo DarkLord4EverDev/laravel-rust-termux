@@ -1,41 +1,30 @@
 # Laravel Rust for Termux
 
-A community adaptation of the Laravel Rust application skeleton for native development on Android through Termux. The goal is to compile and run Laravel Rust applications directly on Android without a proot Linux distribution.
+A community adaptation of the Laravel Rust application skeleton for native development on Android through Termux. Android binaries are cross-compiled by GitHub Actions using the Android NDK; the phone is only the installation and runtime target.
 
 > This is an independent, experimental community fork. It is not an official Laravel project.
 
-## Current status
+## Install
 
-The Laravel Rust framework library and a test application have already compiled and run on a physical Android ARM64 device. The current branch adds a reproducible build path for the complete application skeleton; its release-mode build and Vite Plus frontend build still need a fresh on-device verification.
+Once an Android ARM64 release has been published:
 
-## Build on Termux
+    curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
 
-    pkg update
-    pkg install git
-    git clone --branch feat/native-termux-app-build https://github.com/DarkLord4EverDev/laravel-rust-termux.git
-    cd laravel-rust-termux
-    bash scripts/termux-install.sh
+The installer downloads the CI-built Android binary and frontend assets from GitHub Releases, prepares the runtime environment, creates the application configuration and runs migrations. It does not compile on your phone.
 
-The installer uses Termux packages and Cargo to compile the framework dependency into the application binary. It also attempts to install the application's official npm dependencies and build the frontend. Set `SKIP_FRONTEND=1` to test the Rust backend separately.
+## Build pipeline
 
-Start the application:
+The `.github/workflows/android.yml` workflow uses GitHub-hosted Ubuntu runners, the Android SDK/NDK and Rust's `aarch64-linux-android` target. It builds the official frontend dependencies with Vite Plus, cross-compiles the Laravel Rust application, and uploads an artifact. Version tags (`v*`) publish a release archive containing the Android executable and compiled frontend assets.
 
-    bash scripts/termux-start.sh
+The output is a Bionic-compatible Android ARM64 build, not a GNU/Linux ARM64 executable.
 
 ## Important distinction
 
-Laravel Rust is a framework library, not a standalone executable. The application skeleton is compiled into the server binary. Laravel's separate CLI currently has no published Android ARM64 asset, so this project does not install a GNU/Linux binary or invent a replacement `laravel` command. Use the application's Cargo commands (for example, `cargo run -- migrate`) when the official CLI is unavailable.
+Laravel Rust is a framework library compiled into the application server binary. Laravel's separate CLI is a different tool; the official CLI release checked for this project does not publish an Android ARM64 asset. This project does not install a GNU/Linux CLI binary or invent a replacement `laravel` command. Use the application's own commands or Cargo during development when the separate CLI is unavailable.
 
-## Requirements
+## Status
 
-- Termux on Android.
-- ARM64 is the currently tested architecture.
-- Network access for Cargo and npm dependencies.
-- Sufficient free storage for Rust build artifacts and frontend dependencies.
-
-## Documentation
-
-See [docs/termux.md](docs/termux.md) for the build process, compatibility status and troubleshooting.
+The framework and a test application have previously compiled and run on a physical Android ARM64 device. The new GitHub Actions cross-compilation pipeline and its release installer still require CI and device verification. See [docs/termux.md](docs/termux.md) for details.
 
 ## Upstream
 
