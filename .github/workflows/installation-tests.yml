@@ -1,183 +1,183 @@
 name: Installation comparison
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/installation-tests.yml'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'src/**'
-      - 'scripts/**'
+    workflow_dispatch:
+    pull_request:
+        paths:
+            - '.github/workflows/installation-tests.yml'
+            - 'Cargo.toml'
+            - 'Cargo.lock'
+            - 'src/**'
+            - 'scripts/**'
 
 permissions:
-  contents: read
+    contents: read
 
 concurrency:
-  group: installation-comparison-${{ github.ref }}
-  cancel-in-progress: true
+    group: installation-comparison-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
-  official-linux:
-    name: Official installation on Linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    services:
-      postgres:
-        image: postgres:18-alpine
+    official-linux:
+        name: Official installation on Linux
+        runs-on: ubuntu-24.04
+        timeout-minutes: 35
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_USER: postgres
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: laravel
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres -d laravel"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 20
         env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: laravel
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d laravel"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
-      DB_CONNECTION: postgres
-      DB_DATABASE: laravel
-      CARGO_TERM_COLOR: always
-    steps:
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+            DB_CONNECTION: postgres
+            DB_DATABASE: laravel
+            CARGO_TERM_COLOR: always
+        steps:
+            - name: Install Rust
+              uses: dtolnay/rust-toolchain@stable
 
-      - name: Select Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
+            - name: Select Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 24
 
-      - name: Install official Laravel CLI
-        shell: bash
-        run: |
-          curl -fsSL https://laravel.com/install.sh | sh
-          echo "$HOME/.laravel/bin" >> "$GITHUB_PATH"
+            - name: Install official Laravel CLI
+              shell: bash
+              run: |
+                  curl -fsSL https://laravel.com/install.sh | sh
+                  echo "$HOME/.laravel/bin" >> "$GITHUB_PATH"
 
-      - name: Verify official CLI
-        run: |
-          command -v laravel
-          laravel --version
+            - name: Verify official CLI
+              run: |
+                  command -v laravel
+                  laravel --version
 
-      - name: Create application using official guide
-        run: |
-          laravel new example-app --rust
-          test -f example-app/Cargo.toml
-          test -f example-app/.env
-          test -f example-app/package.json
+            - name: Create application using official guide
+              run: |
+                  laravel new example-app --rust
+                  test -f example-app/Cargo.toml
+                  test -f example-app/.env
+                  test -f example-app/package.json
 
-      - name: Configure database and migrate
-        working-directory: example-app
-        run: |
-          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=postgres/' .env
-          sed -i 's|^DATABASE_URL=.*|DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel|' .env
-          laravel migrate
+            - name: Configure database and migrate
+              working-directory: example-app
+              run: |
+                  sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=postgres/' .env
+                  sed -i 's|^DATABASE_URL=.*|DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel|' .env
+                  laravel migrate
 
-      - name: Start official development environment
-        working-directory: example-app
+            - name: Start official development environment
+              working-directory: example-app
+              env:
+                  LARAVEL_BYPASS_ENV_CHECK: '1'
+              run: |
+                  nohup laravel dev > "$RUNNER_TEMP/laravel-dev.log" 2>&1 &
+                  echo $! > "$RUNNER_TEMP/laravel-dev.pid"
+                  for attempt in $(seq 1 60); do
+                    if curl --fail --silent http://127.0.0.1:8000/ >/dev/null; then
+                      echo "Official Laravel Rust app responded over HTTP."
+                      exit 0
+                    fi
+                    sleep 2
+                  done
+                  cat "$RUNNER_TEMP/laravel-dev.log"
+                  exit 1
+
+            - name: Upload official installation logs
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: official-linux-installation-logs
+                  path: ${{ runner.temp }}/laravel-dev.log
+                  if-no-files-found: ignore
+
+    android-binary:
+        name: Our Android ARM64 binary on Android
+        runs-on: ubuntu-24.04
+        timeout-minutes: 35
         env:
-          LARAVEL_BYPASS_ENV_CHECK: "1"
-        run: |
-          nohup laravel dev > "$RUNNER_TEMP/laravel-dev.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/laravel-dev.pid"
-          for attempt in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:8000/ >/dev/null; then
-              echo "Official Laravel Rust app responded over HTTP."
-              exit 0
-            fi
-            sleep 2
-          done
-          cat "$RUNNER_TEMP/laravel-dev.log"
-          exit 1
+            ANDROID_API_LEVEL: 24
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v4
 
-      - name: Upload official installation logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: official-linux-installation-logs
-          path: ${{ runner.temp }}/laravel-dev.log
-          if-no-files-found: ignore
+            - name: Verify preinstalled Android toolchain
+              shell: bash
+              run: |
+                  : "${ANDROID_HOME:?Android SDK is not configured on this runner}"
+                  : "${ANDROID_NDK_ROOT:?Android NDK is not configured on this runner}"
 
-  android-binary:
-    name: Our Android ARM64 binary on Android
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    env:
-      ANDROID_API_LEVEL: 24
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: 0
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+                  NDK_BIN="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
+                  NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+                  ADB="$ANDROID_HOME/platform-tools/adb"
 
-      - name: Verify preinstalled Android toolchain
-        shell: bash
-        run: |
-          : "${ANDROID_HOME:?Android SDK is not configured on this runner}"
-          : "${ANDROID_NDK_ROOT:?Android NDK is not configured on this runner}"
+                  test -x "$NDK_CLANG" || {
+                    echo "Android NDK compiler not found: $NDK_CLANG" >&2
+                    ls -la "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt" >&2
+                    exit 1
+                  }
+                  test -x "$NDK_BIN/llvm-ar"
+                  test -x "$ADB" || {
+                    echo "Android platform-tools adb not found: $ADB" >&2
+                    exit 1
+                  }
+                  command -v readelf
+                  command -v file
 
-          NDK_BIN="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-          ADB="$ANDROID_HOME/platform-tools/adb"
+                  echo "$NDK_BIN" >> "$GITHUB_PATH"
+                  echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+                  echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_CLANG" >> "$GITHUB_ENV"
+                  echo "CC_aarch64_linux_android=$NDK_CLANG" >> "$GITHUB_ENV"
+                  echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
 
-          test -x "$NDK_CLANG" || {
-            echo "Android NDK compiler not found: $NDK_CLANG" >&2
-            ls -la "$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt" >&2
-            exit 1
-          }
-          test -x "$NDK_BIN/llvm-ar"
-          test -x "$ADB" || {
-            echo "Android platform-tools adb not found: $ADB" >&2
-            exit 1
-          }
-          command -v readelf
-          command -v file
+            - name: Install Rust Android target
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: aarch64-linux-android
 
-          echo "$NDK_BIN" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_CLANG" >> "$GITHUB_ENV"
-          echo "CC_aarch64_linux_android=$NDK_CLANG" >> "$GITHUB_ENV"
-          echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
+            - name: Cache Rust build
+              uses: Swatinem/rust-cache@v2
+              with:
+                  key: android-aarch64-termux-test
 
-      - name: Install Rust Android target
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
+            - name: Build Android binary
+              run: cargo build --release --target aarch64-linux-android --bin laravel-rust-skeleton
 
-      - name: Cache Rust build
-        uses: Swatinem/rust-cache@v2
-        with:
-          key: android-aarch64-termux-test
+            - name: Verify Android ELF
+              run: |
+                  file target/aarch64-linux-android/release/laravel-rust-skeleton
+                  readelf -h target/aarch64-linux-android/release/laravel-rust-skeleton | grep -E 'Class:|Machine:'
+                  ELF=target/aarch64-linux-android/release/laravel-rust-skeleton
+                  readelf -l "$ELF" | grep 'Requesting program interpreter'
 
-      - name: Build Android binary
-        run: cargo build --release --target aarch64-linux-android --bin laravel-rust-skeleton
+            - name: Run binary in Android ARM64 emulator
+              uses: reactivecircus/android-emulator-runner@v2
+              with:
+                  api-level: 35
+                  target: google_apis
+                  arch: arm64-v8a
+                  profile: pixel_6
+                  script: |
+                      BINARY=target/aarch64-linux-android/release/laravel-rust-skeleton
+                      adb push "$BINARY" /data/local/tmp/laravel-rust-skeleton
+                      adb shell chmod 755 /data/local/tmp/laravel-rust-skeleton
+                      adb shell /data/local/tmp/laravel-rust-skeleton --help
 
-      - name: Verify Android ELF
-        run: |
-          file target/aarch64-linux-android/release/laravel-rust-skeleton
-          readelf -h target/aarch64-linux-android/release/laravel-rust-skeleton | grep -E 'Class:|Machine:'
-          ELF=target/aarch64-linux-android/release/laravel-rust-skeleton
-          readelf -l "$ELF" | grep 'Requesting program interpreter'
-
-      - name: Run binary in Android ARM64 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: arm64-v8a
-          profile: pixel_6
-          script: |
-            BINARY=target/aarch64-linux-android/release/laravel-rust-skeleton
-            adb push "$BINARY" /data/local/tmp/laravel-rust-skeleton
-            adb shell chmod 755 /data/local/tmp/laravel-rust-skeleton
-            adb shell /data/local/tmp/laravel-rust-skeleton --help
-
-      - name: Upload Android binary
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: current-android-skeleton-binary
-          path: target/aarch64-linux-android/release/laravel-rust-skeleton
-          if-no-files-found: ignore
+            - name: Upload Android binary
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: current-android-skeleton-binary
+                  path: target/aarch64-linux-android/release/laravel-rust-skeleton
+                  if-no-files-found: ignore
