@@ -105,7 +105,7 @@ jobs:
 
   android-binary:
     name: Our Android ARM64 binary on Android
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Check out repository
@@ -117,15 +117,14 @@ jobs:
           java-version: "21"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - name: Install Android NDK
         run: sdkmanager "ndk;27.2.12479018"
       - name: Configure Android NDK
         shell: bash
         run: |
           NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          if [ ! -d "$NDK_BIN" ]; then
-            NDK_BIN="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-aarch64/bin"
-          fi
           test -x "$NDK_BIN/aarch64-linux-android24-clang"
           echo "$NDK_BIN" >> "$GITHUB_PATH"
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_BIN/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
