@@ -30,11 +30,12 @@ jobs:
             - name: Verify preinstalled Android toolchain
               shell: bash
               run: |
-                  NDK_BIN="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin"
-                  test -x "$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+                  NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+                  NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
+                  test -x "$NDK_CLANG"
                   echo "$NDK_BIN" >> "$GITHUB_PATH"
-                  echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang" >> "$GITHUB_ENV"
-                  echo "CC_aarch64_linux_android=$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang" >> "$GITHUB_ENV"
+                  echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_CLANG" >> "$GITHUB_ENV"
+                  echo "CC_aarch64_linux_android=$NDK_CLANG" >> "$GITHUB_ENV"
                   echo "AR_aarch64_linux_android=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
                   command -v readelf
                   command -v file
@@ -66,7 +67,8 @@ jobs:
             - name: Assemble Android release bundle
               run: |
                   mkdir -p release/bin release/public
-                  install -m 755 target/aarch64-linux-android/release/laravel-rust-skeleton release/bin/laravel-rust-skeleton
+                  install -m 755 target/aarch64-linux-android/release/laravel-rust-skeleton \
+                      release/bin/laravel-rust-skeleton
                   cp -a public/build release/public/
                   tar -C release -czf laravel-rust-termux-aarch64-linux-android.tar.gz bin public
 
