@@ -30,7 +30,7 @@ jobs:
               shell: bash
               run: |
                   NDK_PATTERN="*/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-                  NDK_CLANG="$(find "$ANDROID_HOME/ndk" -path "$NDK_PATTERN" -type f -print -quit)"
+                  NDK_CLANG="$(find "$ANDROID_HOME/ndk" -path "$NDK_PATTERN" -print -quit)"
                   if [ -z "$NDK_CLANG" ]; then
                       echo "Android NDK compiler wrapper not found in the runner's preinstalled SDK."
                       find "$ANDROID_HOME/ndk" -maxdepth 7 -type f -name 'aarch64-linux-android*-clang' -print
