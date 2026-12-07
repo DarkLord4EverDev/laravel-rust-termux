@@ -1,34 +1,43 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel Rust for Termux
 
-## About Laravel
+A community adaptation of the Laravel Rust application skeleton for native development in Termux on Android. The goal is to build and run the application directly on Android without a proot Linux distribution.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+> This is an independent, experimental community fork. It is not an official Laravel project.
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## Current status
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+The framework and application skeleton have been compiled and the basic HTTP + SQLite runtime has been exercised on a physical Android ARM64 device running Termux. See docs/termux.md for tested scope and known gaps.
 
-## Learning Laravel
+## Quick start
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+    git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
+    cd laravel-rust-termux
+    bash scripts/termux-check.sh
+    bash scripts/termux-install.sh
+    bash scripts/termux-start.sh
 
-## Code of Conduct
+The installer uses Termux's pkg package manager, prepares .env and storage, builds the application, generates an application key if missing, and runs database migrations. The start script binds to localhost by default.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Open http://127.0.0.1:8000 on the device. If that port is already in use, run PORT=8001 bash scripts/termux-start.sh.
 
-## Security Vulnerabilities
+## Requirements
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+- Android with Termux installed from a supported source.
+- A 64-bit ARM device is the currently tested target.
+- Network access for cloning and downloading Cargo dependencies.
+- Sufficient free storage for Rust dependencies and build artifacts.
+
+## Documentation
+
+- Native Termux installation, compatibility, and troubleshooting: docs/termux.md
+
+## Upstream
+
+- Laravel Rust application skeleton: https://github.com/laravel/rust
+- Laravel Rust framework: https://github.com/laravel/rust-framework
+
+Framework changes are intentionally kept upstream unless testing demonstrates a framework-level Android incompatibility.
 
 ## License
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This fork retains the upstream project's license and notices. See LICENSE.
