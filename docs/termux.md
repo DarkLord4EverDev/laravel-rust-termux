@@ -1,88 +1,95 @@
 # Native Termux guide
 
-## Scope
+## What is being built
 
-This repository targets native Termux on Android. It does not require proot, Ubuntu, or a remote Linux host. The currently tested device architecture is Android ARM64 (aarch64-linux-android).
+Laravel Rust's framework is a Rust library, not a standalone executable. A Laravel Rust application depends on that library and compiles it into the application's server binary. The separate Laravel CLI provides project-management commands such as `laravel new` and `laravel dev`.
 
-Do not treat Android ARM64 as interchangeable with ordinary Linux ARM64. Android uses Bionic and Android-specific toolchains; a Linux aarch64-unknown-linux-gnu build is a separate target and is not covered by the current test results.
+This repository is an Android/Termux adaptation of Laravel's official application skeleton. Its build compiles the framework dependency and the application into a native Android executable. It does not install or replace the separate Laravel CLI.
 
-## Install
+## Supported environment
 
-Run the Cloudflare Pages installer:
+- Native Termux on Android; no proot Linux distribution is required.
+- Android ARM64 (`aarch64-linux-android`) is the currently tested target.
+- Rust/Cargo, Node.js/npm, Clang, SQLite and OpenSSL are installed from Termux packages.
 
-    curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+Android ARM64 is not interchangeable with GNU/Linux ARM64. Android uses Bionic, so do not download or execute an `aarch64-unknown-linux-gnu` release binary.
 
-It clones or updates the termux branch in $HOME/laravel-rust-termux. Set LARAVEL_RUST_DIR to use another checkout directory.
+## Build and install
 
-The setup offers two installation paths:
+Clone the Termux adaptation branch and build it on the device:
 
-1. **Prebuilt binary:** downloads the latest Android ARM64 release asset when one has been published.
-2. **Compile on device:** uses Termux Rust and Cargo to build the application locally.
-
-If the prebuilt asset is missing or unavailable, the installer automatically falls back to on-device compilation. Choose the source option directly with LARAVEL_RUST_BUILD_MODE=source, or request the prebuilt option with LARAVEL_RUST_BUILD_MODE=binary. For non-interactive installs, source compilation is the default.
-
-The expected release asset name for Android ARM64 is `laravel-rust-skeleton-aarch64-linux-android`. Until a release publishes that asset, use the source build option.
-
-To install manually:
-
-    pkg update && pkg upgrade
-    pkg install git curl openssl sqlite
-    git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
+    pkg update
+    pkg install git
+    git clone --branch feat/native-termux-app-build https://github.com/DarkLord4EverDev/laravel-rust-termux.git
     cd laravel-rust-termux
-    bash scripts/termux-check.sh
     bash scripts/termux-install.sh
+
+The installer:
+
+1. Installs native Termux build dependencies.
+2. Builds the Laravel Rust framework dependency and application skeleton with Cargo.
+3. Installs the official npm dependencies and attempts the Vite Plus production build.
+4. Creates `.env`, generates the application key, and runs database migrations.
+
+Set `SKIP_FRONTEND=1` to skip npm installation/build while testing the Rust backend. The frontend build reports a warning rather than invalidating a successful Rust build if Vite Plus is not compatible with the current Android environment.
 
 ## Run
 
     bash scripts/termux-start.sh
 
-By default, the server listens on 127.0.0.1:8000. Change the port with PORT=8001 bash scripts/termux-start.sh.
+By default, the server listens on `127.0.0.1:8000`. Choose another port with:
 
-To expose the development server to other devices on a trusted local network, set HOST=0.0.0.0.
+    PORT=8001 bash scripts/termux-start.sh
+
+The app's framework commands can be invoked through the built application binary, or through Cargo while developing:
+
+    cargo run -- list
+    cargo run -- migrate
+    cargo run -- route:list
+
+The exact command list is provided by the installed framework version. These commands are the documented fallback when the separate Laravel CLI is unavailable; this project does not create a fake `laravel` executable.
 
 ## Database
 
-The Termux profile defaults to SQLite:
+The Termux application profile uses SQLite:
 
     DB_CONNECTION=sqlite
     DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc
 
-The database is stored at storage/app/database.sqlite. Keep this directory writable and back it up if it contains important data.
+The database is stored at `storage/app/database.sqlite`. Keep `storage/` writable and back it up if it contains important data.
 
-## Compatibility status
+## Official Laravel CLI status
 
-Verified on a physical Android ARM64 device using native Termux:
+As checked on 2026-12-07, Laravel CLI v0.5.2 does not publish an `aarch64-linux-android` asset. Its GNU/Linux ARM64 binary targets a different libc and must not be used on Termux.
 
-- Rust and Cargo compilation of the Laravel Rust framework library.
-- Application skeleton compilation with the SQLite feature.
-- SQLite database initialization and migrations.
-- Server startup on localhost.
-- Health endpoint and homepage returning HTTP 200 after migrations.
+The CLI's source repository has not been identified in Laravel's public repositories, so a native Android build of that CLI is not currently a path we can verify. The framework and application can still be built and run without it, using Cargo and the application commands above.
 
-The new prebuilt-binary download path has not yet been exercised because no Android ARM64 release asset has been published. The installer expects the asset name documented above.
+## Verification status
 
-Not yet verified:
+Previously verified on a physical Android ARM64 device running native Termux:
 
-- Authentication and registration flows.
-- Cache and queue behavior under load.
-- Redis and SQS services on Android.
-- File uploads, mail, broadcasting, and Inertia/Vite frontend workflows.
+- The Laravel Rust framework library compiles natively.
+- A test application compiles and runs.
+- SQLite-backed migrations work.
+- The application server starts on localhost.
+- The homepage and `/up` return HTTP 200 after the required migrations.
+
+The current branch's full application-skeleton installer has not yet been retested on-device. In particular, the following remain to be verified against the exact skeleton:
+
+- Release-mode build including the skeleton's mimalloc allocator.
+- `npm ci` and Vite Plus production build on Android.
+- Full `npm run dev` orchestration.
+- Authentication, queue, cache and other framework feature coverage.
 - Long-running server reliability under Android background-process limits.
-- Production deployment, performance benchmarks, and non-ARM64 devices.
-- Ordinary Linux ARM64 builds.
 
-## Android lifecycle notes
-
-Android may stop background processes to conserve resources. A development server is not guaranteed to remain alive after Termux is backgrounded for a long time or Android applies battery restrictions. Use a foreground Termux session while developing; do not assume systemd or conventional Linux service management is available.
-
-Keep project files in Termux's private home directory rather than shared storage for reliable Unix permissions and build behavior.
+Do not treat the earlier test-app success as proof that every feature or the full frontend workflow works.
 
 ## Troubleshooting
 
-- Port already in use: choose another port, for example PORT=8001 bash scripts/termux-start.sh.
-- Missing compiler: run pkg install rust clang make pkg-config.
-- Homepage reports a missing table: run the installed binary with migrate from the project root, or rerun bash scripts/termux-install.sh.
-- Database path errors: ensure storage/app exists and is writable.
-- Build errors: capture the complete Cargo error output and report Android version, uname -m, and rustc -Vv.
+- Missing compiler or headers: run `pkg install rust clang make pkg-config openssl libsqlite`.
+- Homepage reports a missing table: run the built binary with `migrate` from the project root.
+- Port already in use: choose another port with `PORT=8001`.
+- Build errors: capture the complete Cargo output and include `uname -m` and `rustc -Vv`.
+- Frontend errors: capture the complete `npm ci` or `npm run build` output separately from Cargo errors.
 
-This guide describes a tested development setup, not a claim that every Laravel Rust feature is Android-compatible.
+This is an experimental community adaptation, not an official Laravel project. It documents verified behavior separately from work that still needs testing.
