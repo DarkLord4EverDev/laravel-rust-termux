@@ -37,6 +37,9 @@ jobs:
             - name: Check formatting
               run: cargo fmt --all -- --check
 
+            - name: Resolve and lock Rust dependencies
+              run: cargo generate-lockfile
+
             - name: Cache Cargo dependencies and build output
               uses: Swatinem/rust-cache@v2
               with:
@@ -49,6 +52,14 @@ jobs:
               run: |
                   mkdir -p storage/app
                   cargo test --locked
+
+            - name: Upload the resolved Cargo lockfile
+              uses: actions/upload-artifact@v7
+              with:
+                  name: cargo-lockfile
+                  path: Cargo.lock
+                  if-no-files-found: error
+                  retention-days: 1
 
     frontend:
         name: Frontend
@@ -86,7 +97,7 @@ jobs:
 
     android:
         name: Android ARM64 (Bionic)
-        needs: frontend
+        needs: [rust, frontend]
         runs-on: ubuntu-24.04
         timeout-minutes: 45
         env:
@@ -141,6 +152,12 @@ jobs:
               with:
                   key: android-aarch64-release
 
+            - name: Download the tested Cargo lockfile
+              uses: actions/download-artifact@v8
+              with:
+                  name: cargo-lockfile
+                  path: .
+
             - name: Download the frontend build artifact
               uses: actions/download-artifact@v8
               with:
@@ -182,6 +199,7 @@ jobs:
                       release/bin/laravel-rust-skeleton
                   cp -a public/build release/public/build
                   printf '%s\n' "$version" > release/VERSION
+                  cp Cargo.lock release/Cargo.lock
 
                   asset="laravel-rust-termux-aarch64-linux-android.tar.gz"
                   tar -C release -czf "dist-$asset" .
