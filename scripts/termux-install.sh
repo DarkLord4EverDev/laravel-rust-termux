@@ -20,8 +20,8 @@ fi
 mkdir -p storage/app bin
 
 choose_build_mode() {
-  if [ "${TMO_BUILD_MODE:-}" = source ] || [ "${TMO_BUILD_MODE:-}" = binary ]; then
-    printf '%s' "$TMO_BUILD_MODE"
+  if [ "${LARAVEL_RUST_BUILD_MODE:-}" = source ] || [ "${LARAVEL_RUST_BUILD_MODE:-}" = binary ]; then
+    printf '%s' "$LARAVEL_RUST_BUILD_MODE"
     return
   fi
   printf '\nChoose how to install the application:\n'
@@ -54,7 +54,7 @@ case "$MODE" in
     fi
     ;;
   source) ;;
-  *) printf 'Unknown TMO_BUILD_MODE: %s (use source or binary).\n' "$MODE" >&2; exit 1 ;;
+  *) printf 'Unknown LARAVEL_RUST_BUILD_MODE: %s (use source or binary).\n' "$MODE" >&2; exit 1 ;;
 esac
 
 if [ "$MODE" = source ]; then
