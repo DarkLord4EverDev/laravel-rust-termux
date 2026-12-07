@@ -26,7 +26,7 @@ note 'Updating Termux package indexes'
 pkg update -y
 
 note 'Installing native development prerequisites'
-pkg install -y clang curl git jq libsqlite make nodejs-lts openssl pkg-config rust sqlite
+pkg install -y clang curl git libsqlite make nodejs-lts openssl pkg-config rust sqlite
 
 for command_name in git rustc cargo node npm; do
   command -v "$command_name" >/dev/null 2>&1 || fail "Required command is missing after installation: $command_name"
@@ -43,32 +43,52 @@ ok 'Native Termux prerequisites are installed.'
 
 note 'Checking the official Laravel CLI distribution'
 if command -v laravel >/dev/null 2>&1; then
-  if laravel --version 2>&1 | grep -q 'Laravel CLI'; then
-    ok "Official Laravel CLI is already available: $(laravel --version 2>&1 | head -n 1)"
+  if laravel --version 2>&1 | grep -qi 'Laravel CLI'; then
+    ok "Laravel CLI is already available: $(laravel --version 2>&1 | head -n 1)"
   else
-    warn "A command named laravel exists, but it did not identify itself as the official Laravel CLI."
+    warn "A command named laravel already exists, but it could not be verified as Laravel's official CLI."
     warn 'It will not be replaced or overwritten.'
   fi
 else
-  RELEASE_JSON="$(mktemp)"
-  trap 'rm -f "$RELEASE_JSON"' EXIT
-  if curl -fsSL https://api.github.com/repos/laravel/cli-releases/releases/latest -o "$RELEASE_JSON"; then
-    ANDROID_ASSET='laravel-cli-aarch64-linux-android.tar.xz'
-    if jq -e --arg asset "$ANDROID_ASSET" '.assets[]? | select(.name == $asset)' "$RELEASE_JSON" >/dev/null; then
-      note 'An official Android ARM64 CLI asset is available'
-      if curl --proto '=https' --tlsv1.2 -fsSL https://laravel.com/install.sh | sh; then
-        command -v laravel >/dev/null 2>&1 || fail 'The official installer finished, but laravel is not on PATH.'
-        laravel --version
-      else
-        fail 'The official Laravel CLI installer failed on this Termux device.'
-      fi
-    else
-      warn 'Laravel does not currently publish an Android/Termux CLI binary.'
-      warn 'The Linux ARM64 GNU binary is not compatible with native Termux (Bionic).'
-      warn 'No substitute laravel command will be installed.'
-    fi
+  ANDROID_ASSET='laravel-cli-aarch64-linux-android.tar.xz'
+  RELEASE_PAGE="$(mktemp)"
+  RELEASE_URL='https://github.com/laravel/cli-releases/releases/latest'
+  HTTP_STATUS="$(curl -sSL --retry 2 -A 'Laravel-Rust-Termux-Installer' -o "$RELEASE_PAGE" -w '%{http_code}' "$RELEASE_URL" || true)"
+  EFFECTIVE_URL="$(curl -sSL --retry 2 -A 'Laravel-Rust-Termux-Installer' -o /dev/null -w '%{url_effective}' "$RELEASE_URL" 2>/dev/null || true)"
+  RELEASE_TAG="${EFFECTIVE_URL##*/}"
+
+  if [ "$HTTP_STATUS" = '200' ] && grep -Fq "$ANDROID_ASSET" "$RELEASE_PAGE"; then
+    case "$RELEASE_TAG" in
+      v[0-9]*)
+        note "Android ARM64 CLI asset found in Laravel CLI $RELEASE_TAG"
+        INSTALLER="$(mktemp)"
+        if curl -fL --retry 2 --progress-bar \
+          "https://github.com/laravel/cli-releases/releases/download/$RELEASE_TAG/laravel-cli-installer.sh" \
+          -o "$INSTALLER"; then
+          sh "$INSTALLER"
+          rm -f "$INSTALLER" "$RELEASE_PAGE"
+          command -v laravel >/dev/null 2>&1 || fail 'Laravel CLI installer completed, but laravel is not on PATH.'
+          laravel --version
+        else
+          rm -f "$INSTALLER" "$RELEASE_PAGE"
+          fail "Could not download Laravel's official CLI installer for $RELEASE_TAG."
+        fi
+        ;;
+      *)
+        rm -f "$RELEASE_PAGE"
+        warn 'An Android asset was listed, but the latest release tag could not be identified safely.'
+        ;;
+    esac
+  elif [ "$HTTP_STATUS" = '200' ]; then
+    rm -f "$RELEASE_PAGE"
+    warn "Laravel's latest release page ($RELEASE_TAG) does not list an Android/Termux ARM64 CLI asset."
+    warn 'The Linux ARM64 GNU binary is not compatible with native Termux (Bionic).'
+    warn 'No substitute laravel command will be installed.'
   else
-    warn 'Could not query Laravel CLI releases. The official CLI was not installed.'
+    rm -f "$RELEASE_PAGE"
+    warn "Could not read Laravel's GitHub Releases page (HTTP ${HTTP_STATUS:-unknown})."
+    warn 'This is a release-check network/access failure, not proof that an Android asset is absent.'
+    warn 'The official CLI was not installed; retry the installer when GitHub is reachable.'
   fi
 fi
 
