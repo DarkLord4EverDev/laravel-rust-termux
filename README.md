@@ -1,48 +1,53 @@
 # Laravel Rust for Termux
 
-A community adaptation of the Laravel Rust application skeleton for native development in Termux on Android. The goal is to build and run the application directly on Android without a proot Linux distribution.
+A community compatibility layer for running the official Laravel Rust development workflow natively in Termux on Android.
 
-> This is an independent, experimental community fork. It is not an official Laravel project.
+This project does not replace Laravel's CLI, framework, Rust toolchain, Node.js, npm, or Vite Plus. Its job is to prepare Termux, identify Android-specific gaps, and contribute compatibility fixes upstream where possible.
 
-## Current status
+> This is an independent, experimental community project. It is not an official Laravel project.
 
-The framework and application skeleton have been compiled and the basic HTTP + SQLite runtime has been exercised on a physical Android ARM64 device running Termux. See docs/termux.md for tested scope and known gaps.
+## Install prerequisites
 
-## Quick start
-
-Run the hosted installer from Termux:
+Run this from Termux:
 
     curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
 
-The installer lets you use a published Android ARM64 binary or compile on-device with Cargo. If no compatible release asset exists, it falls back to on-device compilation.
+The installer prepares the native development prerequisites: Rust/Cargo, Node.js LTS/npm, Git, Clang, build utilities, OpenSSL, and SQLite libraries.
 
-Or clone and install manually:
+## Official CLI availability
 
-    git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
-    cd laravel-rust-termux
-    bash scripts/termux-check.sh
-    bash scripts/termux-install.sh
+The official Laravel CLI is distributed separately from the framework. Laravel's current release assets do not include an Android/Termux (Bionic) build. The Linux ARM64 GNU binary is not interchangeable with an Android binary.
 
-Start the server with bash scripts/termux-start.sh. It binds to localhost by default.
+The installer checks for an official Android ARM64 release asset. It will use Laravel's official installer if that asset becomes available. It will not install a fake laravel command or substitute an incompatible Linux binary.
 
-## Requirements
+Until Laravel publishes an Android CLI build or its CLI source becomes available for a native Termux build, the complete official workflow cannot be claimed as supported.
 
-- Android with Termux installed from a supported source.
-- A 64-bit ARM device is the currently tested target.
-- Network access for cloning and downloading Cargo dependencies.
-- Sufficient free storage for Rust dependencies and build artifacts when compiling locally.
+## Target workflow
 
-## Documentation
+Once the official CLI supports Android, the intended workflow is the documented Laravel Rust workflow:
 
-- Native Termux installation, compatibility, and troubleshooting: docs/termux.md
+    laravel --version
+    laravel new example-app --rust
+    cd example-app
+    laravel migrate
+    laravel dev
+
+New applications use the official Laravel Rust framework and the frontend dependencies selected by Laravel, including Vite Plus. This project should not maintain parallel versions of those tools.
+
+## Compatibility work
+
+- Keep Android-specific changes isolated and removable when upstream support lands.
+- Prefer Termux packages and official upstream installers.
+- Never treat aarch64-unknown-linux-gnu as equivalent to aarch64-linux-android.
+- Verify changes on a physical Android device running Termux.
+- Send generally useful fixes to the upstream Laravel repositories.
 
 ## Upstream
 
-- Laravel Rust application skeleton: https://github.com/laravel/rust
 - Laravel Rust framework: https://github.com/laravel/rust-framework
-
-Framework changes are intentionally kept upstream unless testing demonstrates a framework-level Android incompatibility.
+- Laravel Rust application skeleton: https://github.com/laravel/rust
+- Official Laravel CLI releases: https://github.com/laravel/cli-releases
 
 ## License
 
-This fork retains the upstream project's license and notices. See LICENSE.
+See LICENSE.md. Upstream notices and licensing are retained.
