@@ -103,7 +103,6 @@ jobs:
         runs-on: ubuntu-24.04
         timeout-minutes: 35
         env:
-            ANDROID_NDK_VERSION: 27.3.13750724
             ANDROID_API_LEVEL: 24
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
@@ -116,9 +115,13 @@ jobs:
               run: |
                   echo "ANDROID_HOME=$ANDROID_HOME"
                   echo "JAVA_HOME=$JAVA_HOME"
-                  NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-                  NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-                  test -x "$NDK_CLANG"
+                  NDK_CLANG="$(find "$ANDROID_HOME/ndk" -path "*/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang" -type f -print -quit)"
+                  if [ -z "$NDK_CLANG" ]; then
+                      echo "Android NDK compiler wrapper not found in the runner's preinstalled SDK."
+                      find "$ANDROID_HOME/ndk" -maxdepth 7 -type f -name 'aarch64-linux-android*-clang' -print
+                      exit 1
+                  fi
+                  NDK_BIN="$(dirname "$NDK_CLANG")"
                   command -v adb
                   command -v readelf
                   command -v file
