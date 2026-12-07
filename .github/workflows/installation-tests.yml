@@ -77,6 +77,8 @@ jobs:
 
             - name: Start official development environment
               working-directory: example-app
+              env:
+                  LARAVEL_BYPASS_ENV_CHECK: "1"
               run: |
                   nohup laravel dev > "$RUNNER_TEMP/laravel-dev.log" 2>&1 &
                   echo $! > "$RUNNER_TEMP/laravel-dev.pid"
@@ -119,9 +121,7 @@ jobs:
                   ls -la "$ANDROID_HOME"
                   ls -la "$ANDROID_HOME/ndk" || true
                   ls -la "$ANDROID_NDK_ROOT" || true
-                  find -L "$ANDROID_HOME" -name 'aarch64-linux-android*-clang' -print | head -n 20
-                  NDK_PATTERN="*/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-                  NDK_CLANG="$(find -L "$ANDROID_HOME" -path "$NDK_PATTERN" -print -quit)"
+                  NDK_CLANG="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
                   if [ -z "$NDK_CLANG" ]; then
                       echo "Android NDK compiler wrapper not found in the runner's preinstalled SDK."
                       exit 1
