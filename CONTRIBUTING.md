@@ -59,7 +59,7 @@ Do not create commits for every keystroke. Before committing, inspect `git diff`
 
 ## Pull requests
 
-Open a pull request from the task branch into `dev/termux). Keep it focused and explain:
+Open a pull request from the task branch into `dev/termux`. Keep it focused and explain:
 
 - What problem is being solved and why.
 - What changed, including important design choices.
@@ -68,7 +68,7 @@ Open a pull request from the task branch into `dev/termux). Keep it focused and 
 
 Use a draft PR while the work is incomplete. Mark it ready only after the implementation is understandable, the diff is focused, and relevant checks have been run. Review the complete diff before merging. Prefer squash merging so the integration history remains easy to read.
 
-Promote a coherent, tested set of changes from `dev/termux` to `termux) through a separate reviewed pull request. Do not promote unfinished experiments.
+Promote a coherent, tested set of changes from `dev/termux` to `termux` through a separate reviewed pull request. Do not promote unfinished experiments.
 
 ## Definition of done
 
