@@ -30,7 +30,7 @@ jobs:
             - name: Verify preinstalled Android toolchain
               shell: bash
               run: |
-                  NDK_BIN="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+                  NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
                   NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
                   test -x "$NDK_CLANG"
                   echo "$NDK_BIN" >> "$GITHUB_PATH"
