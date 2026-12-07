@@ -51,7 +51,9 @@ The target is to make this documented workflow work with minimal Android-specifi
 
 ## Verification status
 
-Verified separately on a physical Android ARM64 device:
+The bootstrap installer was tested on a physical Android 15 ARM64 device running Termux. Rust/Cargo, Node.js/npm, Clang, SQLite, OpenSSL, and the other native prerequisites were detected successfully. The official CLI release check also completed successfully: Laravel CLI v0.5.2 did not publish an Android/Termux ARM64 asset, so the installer correctly declined to install a GNU/Linux binary or create a substitute command.
+
+Verified separately on the same physical Android ARM64 device:
 
 - Laravel Rust framework and application code can compile natively with Termux Rust.
 - SQLite-backed migrations work.
