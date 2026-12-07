@@ -21,7 +21,6 @@ jobs:
         env:
             CARGO_TERM_COLOR: always
             CARGO_INCREMENTAL: 0
-            ANDROID_NDK_VERSION: 27.3.13750724
             ANDROID_API_LEVEL: 24
         steps:
             - name: Check out source
@@ -30,9 +29,13 @@ jobs:
             - name: Verify preinstalled Android toolchain
               shell: bash
               run: |
-                  NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-                  NDK_CLANG="$NDK_BIN/aarch64-linux-android${ANDROID_API_LEVEL}-clang"
-                  test -x "$NDK_CLANG"
+                  NDK_CLANG="$(find "$ANDROID_HOME/ndk" -path "*/bin/aarch64-linux-android${ANDROID_API_LEVEL}-clang" -type f -print -quit)"
+                  if [ -z "$NDK_CLANG" ]; then
+                      echo "Android NDK compiler wrapper not found in the runner's preinstalled SDK."
+                      find "$ANDROID_HOME/ndk" -maxdepth 7 -type f -name 'aarch64-linux-android*-clang' -print
+                      exit 1
+                  fi
+                  NDK_BIN="$(dirname "$NDK_CLANG")"
                   echo "$NDK_BIN" >> "$GITHUB_PATH"
                   echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK_CLANG" >> "$GITHUB_ENV"
                   echo "CC_aarch64_linux_android=$NDK_CLANG" >> "$GITHUB_ENV"
