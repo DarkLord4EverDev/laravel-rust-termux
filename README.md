@@ -10,6 +10,12 @@ The framework and application skeleton have been compiled and the basic HTTP + S
 
 ## Quick start
 
+Run the hosted installer from Termux:
+
+    curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+
+Or inspect the installer first at https://laravel-rust-termux.pages.dev/install.
+
     git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
     cd laravel-rust-termux
     bash scripts/termux-check.sh
