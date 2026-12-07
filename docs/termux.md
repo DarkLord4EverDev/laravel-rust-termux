@@ -8,35 +8,37 @@ Do not treat Android ARM64 as interchangeable with ordinary Linux ARM64. Android
 
 ## Install
 
-The installer is hosted on Cloudflare Pages. Run it with:
+Run the Cloudflare Pages installer:
 
     curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
 
-To inspect the script before executing it, open https://laravel-rust-termux.pages.dev/install. The script clones or fast-forward updates this repository's termux branch in $HOME/laravel-rust-termux, then runs the local setup script. Set LARAVEL_RUST_DIR to change the checkout directory.
+It clones or updates the termux branch in $HOME/laravel-rust-termux. Set LARAVEL_RUST_DIR to use another checkout directory.
 
-You can also clone and run the setup manually:
+The setup offers two installation paths:
 
-Install Termux and run:
+1. **Prebuilt binary:** downloads the latest Android ARM64 release asset when one has been published.
+2. **Compile on device:** uses Termux Rust and Cargo to build the application locally.
+
+If the prebuilt asset is missing or unavailable, the installer automatically falls back to on-device compilation. Choose the source option directly with TMO_BUILD_MODE=source, or request the prebuilt option with TMO_BUILD_MODE=binary. For non-interactive installs, source compilation is the default.
+
+The expected release asset name for Android ARM64 is `laravel-rust-skeleton-aarch64-linux-android`. Until a release publishes that asset, use the source build option.
+
+To install manually:
 
     pkg update && pkg upgrade
+    pkg install git curl openssl sqlite
     git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
     cd laravel-rust-termux
     bash scripts/termux-check.sh
     bash scripts/termux-install.sh
 
-The install script installs rust, clang, make, pkg-config, openssl, and sqlite using Termux pkg. It prepares .env and storage/app, builds the app, generates an application key when absent, and runs migrations.
-
-To install dependencies manually:
-
-    pkg install rust clang make pkg-config openssl sqlite
-
 ## Run
 
     bash scripts/termux-start.sh
 
-By default, the server listens on 127.0.0.1:8000, limiting access to the Android device itself. Change the port with PORT=8001 bash scripts/termux-start.sh.
+By default, the server listens on 127.0.0.1:8000. Change the port with PORT=8001 bash scripts/termux-start.sh.
 
-To deliberately expose the development server to other devices on the local network, set HOST=0.0.0.0. Only do this on a trusted network.
+To expose the development server to other devices on a trusted local network, set HOST=0.0.0.0.
 
 ## Database
 
@@ -57,6 +59,8 @@ Verified on a physical Android ARM64 device using native Termux:
 - Server startup on localhost.
 - Health endpoint and homepage returning HTTP 200 after migrations.
 
+The new prebuilt-binary download path has not yet been exercised because no Android ARM64 release asset has been published. The installer expects the asset name documented above.
+
 Not yet verified:
 
 - Authentication and registration flows.
@@ -71,13 +75,13 @@ Not yet verified:
 
 Android may stop background processes to conserve resources. A development server is not guaranteed to remain alive after Termux is backgrounded for a long time or Android applies battery restrictions. Use a foreground Termux session while developing; do not assume systemd or conventional Linux service management is available.
 
-Keep project files in Termux's private home directory (for example, $HOME/laravel-rust-termux) rather than shared storage for reliable Unix permissions and build behavior.
+Keep project files in Termux's private home directory rather than shared storage for reliable Unix permissions and build behavior.
 
 ## Troubleshooting
 
 - Port already in use: choose another port, for example PORT=8001 bash scripts/termux-start.sh.
-- Missing native build tools: run pkg install rust clang make pkg-config openssl sqlite.
-- Homepage reports a missing table: run cargo run -- migrate from the project root.
+- Missing compiler: run pkg install rust clang make pkg-config.
+- Homepage reports a missing table: run the installed binary with migrate from the project root, or rerun bash scripts/termux-install.sh.
 - Database path errors: ensure storage/app exists and is writable.
 - Build errors: capture the complete Cargo error output and report Android version, uname -m, and rustc -Vv.
 
