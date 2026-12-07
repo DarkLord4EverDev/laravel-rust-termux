@@ -8,6 +8,14 @@ Do not treat Android ARM64 as interchangeable with ordinary Linux ARM64. Android
 
 ## Install
 
+The installer is hosted on Cloudflare Pages. Run it with:
+
+    curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+
+To inspect the script before executing it, open https://laravel-rust-termux.pages.dev/install. The script clones or fast-forward updates this repository's termux branch in $HOME/laravel-rust-termux, then runs the local setup script. Set LARAVEL_RUST_DIR to change the checkout directory.
+
+You can also clone and run the setup manually:
+
 Install Termux and run:
 
     pkg update && pkg upgrade
