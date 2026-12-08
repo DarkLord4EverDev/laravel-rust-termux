@@ -1,0 +1,15 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/install
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-store
+
+/upgrade
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-store
+
+/compile
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-store

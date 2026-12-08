@@ -1,48 +1,79 @@
 # Laravel Rust for Termux
 
-A community adaptation of the Laravel Rust application skeleton for native development in Termux on Android. The goal is to build and run the application directly on Android without a proot Linux distribution.
+A small Termux compatibility layer for the official Laravel Rust toolchain. It does not fork or replace Laravel's framework, application skeleton, CLI, or frontend packages.
 
-> This is an independent, experimental community fork. It is not an official Laravel project.
+> Experimental: the official Laravel CLI is currently published as a Linux ARM64 GNU binary, not an Android/Bionic binary. The installer uses Termux's glibc compatibility package and patches only the downloaded CLI executable. It never edits files inside `$PREFIX/glibc/lib`.
 
-## Current status
+## Install
 
-The framework and application skeleton have been compiled and the basic HTTP + SQLite runtime has been exercised on a physical Android ARM64 device running Termux. See docs/termux.md for tested scope and known gaps.
+Run in Termux on Android ARM64:
 
-## Quick start
+~~~sh
+curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+~~~
 
-Run the hosted installer from Termux:
+The installer prepares the Termux toolchain, stages and verifies the official Laravel CLI release, patches its ELF interpreter/RPATH against the installed glibc compatibility runtime, then installs a scoped wrapper.
 
-    curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+## Target workflow
 
-The installer lets you use a published Android ARM64 binary or compile on-device with Cargo. If no compatible release asset exists, it falls back to on-device compilation.
+The intended project workflow follows the official Laravel Rust guide:
 
-Or clone and install manually:
+~~~sh
+laravel new my-app --rust
+cd my-app
+laravel migrate
+npm run dev
+npm run build
+~~~
 
-    git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
-    cd laravel-rust-termux
-    bash scripts/termux-check.sh
-    bash scripts/termux-install.sh
+## Verified backend workflow
 
-Start the server with bash scripts/termux-start.sh. It binds to localhost by default.
+The currently verified Termux path is the Laravel CLI, SQLite migration flow, and Axum/Tokio backend server:
 
-## Requirements
+~~~sh
+laravel new my-app --rust
+cd my-app
+laravel migrate
+npm run dev:server
+~~~
 
-- Android with Termux installed from a supported source.
-- A 64-bit ARM device is the currently tested target.
-- Network access for cloning and downloading Cargo dependencies.
-- Sufficient free storage for Rust dependencies and build artifacts when compiling locally.
+This starts the backend server without claiming that the Vite Plus frontend tooling is operational.
+ 
+**Verification status:** the Laravel CLI commands, SQLite configuration/migrations, and Axum/Tokio backend server path (`npm run dev:server`) are verified working on Termux. **`npm run dev` and `npm run build` are not verified yet** because Vite Plus does not currently publish the Android native binding required by its frontend tooling. Do not treat the two frontend commands above as working until that binding is built, loaded, and tested on a physical Termux device.
 
-## Documentation
+After a successful Rust scaffold, the wrapper configures SQLite only when the generated `Cargo.toml` and `.env` are present and the manifest declares a PostgreSQL or SQLite database feature. It creates `storage/app` without replacing an existing database file. It also resolves `node_modules/.bin` symlinks and fixes shebangs only on script targets inside that project's `node_modules` tree.
 
-- Native Termux installation, compatibility, and troubleshooting: docs/termux.md
+## Commands
 
-## Upstream
+| Endpoint | Purpose |
+| --- | --- |
+| `/install` | Install prerequisites and the official Laravel CLI |
+| `/upgrade` | Update Termux packages and atomically update the CLI |
+| `/compile` | Optionally compile the official application skeleton natively for Android/Bionic |
 
-- Laravel Rust application skeleton: https://github.com/laravel/rust
-- Laravel Rust framework: https://github.com/laravel/rust-framework
+~~~sh
+curl -fsSL https://laravel-rust-termux.pages.dev/upgrade | bash
+curl -fsSL https://laravel-rust-termux.pages.dev/compile | bash -s -- my-app
+~~~
 
-Framework changes are intentionally kept upstream unless testing demonstrates a framework-level Android incompatibility.
+## Frontend limitation
+
+Vite Plus currently does not publish an Android native binding. Consequently, this repository does not claim that `npm run dev` or `npm run build` works on Termux, and it does not install a renamed or unverified `.node` binary. See the upstream bundling notes: https://github.com/voidzero-dev/vite-plus/blob/main/packages/core/BUNDLING.md.
+
+The Android binding workflow is intentionally outside this PR and will be considered separately only after its upstream loader/build path and physical-device validation are understood.
+
+## Optional native Bionic build
+
+The optional `/compile` endpoint (`compile.sh`) clones the official `laravel/rust` application skeleton, switches its Cargo database feature to SQLite, writes SQLite environment settings, installs the native `clang`, `make`, OpenSSL, `pkg-config`, and SQLite build dependencies, then runs `cargo build` with Termux's Bionic toolchain. It builds the **application skeleton, not the Laravel CLI**. This route is for users who want a pure Android/Bionic source build without the installer's glibc compatibility runtime or `patchelf`; it is separate from the normal CLI installer workflow.
+
+## Safety
+
+- No writes, replacements, or symlinks inside `$PREFIX/glibc/lib`.
+- `LD_PRELOAD` and `LARAVEL_CLI_DISABLE_UPDATE` are scoped to the CLI child process.
+- No global npm installs.
+- Existing binaries and wrappers are backed up before replacement; updates are staged and tested before activation.
+- Existing Git history is retained. This is an independent community project, not an official Laravel project.
 
 ## License
 
-This fork retains the upstream project's license and notices. See LICENSE.
+MIT. See LICENSE.md.

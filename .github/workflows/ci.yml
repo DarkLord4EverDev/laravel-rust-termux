@@ -1,79 +1,55 @@
 name: CI
-
 on:
-    push:
-        branches: [main, master, 0.x]
-    pull_request:
-
+  push:
+    branches: [termux]
+  pull_request:
+  workflow_dispatch:
 permissions:
-    contents: read
-
+  contents: read
 concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-    rust:
-        name: Rust
-        runs-on: ubuntu-latest
-        services:
-            postgres:
-                image: postgres:18-alpine
-                env:
-                    POSTGRES_PASSWORD: password
-                    POSTGRES_DB: laravel
-                ports:
-                    - 5432:5432
-                options: >-
-                    --health-cmd "pg_isready -U postgres"
-                    --health-interval 5s
-                    --health-timeout 5s
-                    --health-retries 10
-        env:
-            CARGO_TERM_COLOR: always
-            CARGO_INCREMENTAL: 0
-            # Override .cargo/config.toml's shared local build-dir for rust-cache...
-            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
-        steps:
-            - uses: actions/checkout@v7
-
-            - uses: dtolnay/rust-toolchain@stable
-              with:
-                  components: rustfmt, clippy
-
-            - name: Check formatting
-              run: cargo fmt --check
-
-            - uses: Swatinem/rust-cache@v2
-              with:
-                  cache-on-failure: true
-
-            - name: Lint
-              run: cargo clippy --all-targets -- -D warnings
-
-            - name: Test
-              run: cargo test
-
-    frontend:
-        name: Frontend
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v7
-
-            - uses: actions/setup-node@v7
-              with:
-                  node-version: 24
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci
-
-            - name: Typecheck
-              run: npm run types:check
-
-            - name: Lint and format
-              run: npm run check
-
-            - name: Build assets
-              run: npm run build
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Validate shell syntax
+        run: |
+          bash -n install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh
+          awk '/cat > "\$stage\/wrapper" <<WRAPPER/ { capture=1; next } capture && /^WRAPPER$/ { exit } capture { print }' lib/laravel-cli.sh \
+            | sed -e 's|${PREFIX}|/data/data/com.termux/files/usr|g' -e 's/\\\$/\$/g' -e 's/\\\\/\\/g' \
+            > "$RUNNER_TEMP/laravel-wrapper"
+          sh -n "$RUNNER_TEMP/laravel-wrapper"
+      - name: Run ShellCheck
+        run: |
+          shellcheck -s bash install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh site/install site/upgrade site/compile
+          shellcheck -s sh "$RUNNER_TEMP/laravel-wrapper"
+      - name: Build Pages endpoints
+        run: |
+          bash build-site.sh
+          bash -n site/install site/upgrade site/compile
+          test -s site/index.html
+          test -s site/_headers
+          grep -q 'tmo_install' site/install
+          grep -q 'tmo_upgrade' site/upgrade
+          grep -q 'cargo build' site/compile
+          grep -Fq 'pkg install -y clang make openssl pkg-config sqlite' compile.sh
+          ! grep -Eq '^[[:space:]]*patchelf([[:space:]]|$)' compile.sh
+          ! grep -Fq 'pkg install -y glibc' compile.sh
+          grep -Fq '#!${PREFIX}/bin/sh' lib/laravel-cli.sh
+          grep -Fq '# TMO_WRAPPER_REVISION=2' lib/laravel-cli.sh
+          grep -Fq 'readlink -f' lib/laravel-cli.sh
+          grep -Fq 'termux-tools' lib/laravel-cli.sh
+          grep -Fq 'sh -n "$stage/wrapper"' lib/laravel-cli.sh
+          grep -Fq 'npm run dev:server' README.md
+          grep -Fq 'npm run dev:server' site/index.html
+          ! grep -Fq 'laravel dev' README.md
+          ! grep -Fq 'laravel dev' site/index.html
+          grep -Fq 'not verified yet' README.md
+          grep -Fq 'not verified yet' site/index.html
+          ! grep -R -F 'npm install -g' -- install.sh upgrade.sh compile.sh lib README.md site
+          git diff --exit-code -- site/install site/upgrade site/compile
