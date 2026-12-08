@@ -15,8 +15,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Validate shell syntax
         run: bash -n install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh
+      - name: Run ShellCheck
+        run: shellcheck -s bash install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh site/install site/upgrade site/compile
       - name: Build Pages endpoints
         run: |
           bash build-site.sh
