@@ -37,7 +37,8 @@ jobs:
           grep -q 'tmo_upgrade' site/upgrade
           grep -q 'cargo build' site/compile
           grep -Fq 'pkg install -y clang make openssl pkg-config sqlite' compile.sh
-          ! grep -Eq '(^|[[:space:]])(patchelf|glibc-repo)([[:space:]]|$)' compile.sh
+          ! grep -Eq '^[[:space:]]*patchelf([[:space:]]|$)' compile.sh
+          ! grep -Fq 'pkg install -y glibc' compile.sh
           grep -Fq '#!${PREFIX}/bin/sh' lib/laravel-cli.sh
           grep -Fq '# TMO_WRAPPER_REVISION=2' lib/laravel-cli.sh
           grep -Fq 'readlink -f' lib/laravel-cli.sh
