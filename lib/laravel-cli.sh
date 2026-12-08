@@ -94,7 +94,7 @@ tmo_install_cli() {
 
     wrapper="$cli_dir/laravel"
     cat > "$stage/wrapper" <<WRAPPER
-#!\${PREFIX}/bin/sh
+#!${PREFIX}/bin/sh
 CLI_BIN="\$HOME/.laravel/bin/laravel.bin"
 
 run_cli() (
