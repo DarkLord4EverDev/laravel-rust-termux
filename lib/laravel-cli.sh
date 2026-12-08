@@ -16,7 +16,9 @@ tmo_backup_path() {
     local path="$1" backup
     [ -e "$path" ] || [ -L "$path" ] || return 0
     backup="$path.bak"
-    if [ -e "$backup" ] || [ -L "$backup" ]; then backup="$path.bak.$(date +%Y%m%d%H%M%S).$"; fi
+    if [ -e "$backup" ] || [ -L "$backup" ]; then
+        backup="$path.bak.$(date +%Y%m%d%H%M%S).$"
+    fi
     cp -a "$path" "$backup"
 }
 
@@ -40,6 +42,7 @@ tmo_install_cli() {
     asset="laravel-cli-aarch64-unknown-linux-gnu.tar.xz"
     cli_dir="$HOME/.laravel/bin"
     cli_bin="$cli_dir/laravel.bin"
+    wrapper="$cli_dir/laravel"
     tmo_note "Checking the official Laravel CLI release"
     metadata="$(mktemp)"
     if ! curl -fsSL --retry 2 -H 'Accept: application/vnd.github+json' "$api" -o "$metadata"; then
@@ -51,11 +54,15 @@ tmo_install_cli() {
     rm -f "$metadata"
     [ -n "$tag" ] && [ -n "$archive_url" ] && [ -n "$checksum_url" ] || { tmo_fail "The official release has no expected Linux ARM64 archive/checksum."; return 1; }
 
-    if [ -x "$cli_bin" ]; then
+    if [ -x "$cli_bin" ] &&
+       [ -x "$wrapper" ] &&
+       [ -L "$PREFIX/bin/laravel" ] &&
+       [ "$(readlink "$PREFIX/bin/laravel")" = "$wrapper" ] &&
+       grep -Fq '# TMO_WRAPPER_REVISION=2' "$wrapper"; then
         local installed_version
         installed_version="$( ( unset LD_PRELOAD; LARAVEL_CLI_DISABLE_UPDATE=1 "$cli_bin" --version ) 2>&1 || true )"
-        if printf '%s\\n' "$installed_version" | grep -Fq "$tag"; then
-            tmo_ok "Official Laravel CLI $tag is already installed; skipping replacement."
+        if printf '%s\n' "$installed_version" | grep -Fq "$tag"; then
+            tmo_ok "Laravel CLI $tag and its Termux wrapper are already current; skipping replacement."
             return 0
         fi
     fi
@@ -92,9 +99,9 @@ tmo_install_cli() {
     chmod 755 "$stage/laravel.bin"
     mv "$stage/laravel.bin" "$cli_bin"
 
-    wrapper="$cli_dir/laravel"
     cat > "$stage/wrapper" <<WRAPPER
 #!${PREFIX}/bin/sh
+# TMO_WRAPPER_REVISION=2
 CLI_BIN="\$HOME/.laravel/bin/laravel.bin"
 
 run_cli() (
@@ -111,10 +118,18 @@ if [ "\${1:-}" = "new" ]; then
     shift
     rust_app=0
     app_name=
+    skip_value=0
     for arg in "\$@"; do
+        if [ "\$skip_value" -eq 1 ]; then
+            skip_value=0
+            continue
+        fi
         case "\$arg" in
             --rust) rust_app=1 ;;
-            --*) ;;
+            --branch|--database|--database-url|--github|--organization|--name|--path|--preset|--starter-kit|--stack|--template|--version)
+                skip_value=1
+                ;;
+            --*=*|--*) ;;
             *)
                 [ -n "\$app_name" ] || app_name="\$arg"
                 ;;
@@ -123,11 +138,15 @@ if [ "\${1:-}" = "new" ]; then
 
     if [ "\$rust_app" -eq 1 ] && [ -n "\$app_name" ]; then
         case "\$app_name" in
+            .|..) app_path= ;;
             /*) app_path="\$app_name" ;;
             *) app_path="\$PWD/\$app_name" ;;
         esac
+        if [ -n "\$app_path" ] && [ -d "\$app_path" ]; then
+            app_path=\$(CDPATH= cd -- "\$app_path" && pwd -P) || app_path=
+        fi
 
-        if [ -d "\$app_path" ] &&
+        if [ -n "\$app_path" ] && [ -d "\$app_path" ] &&
            [ -f "\$app_path/Cargo.toml" ] &&
            [ -f "\$app_path/.env" ] &&
            { grep -q 'database-postgres' "\$app_path/Cargo.toml" ||
