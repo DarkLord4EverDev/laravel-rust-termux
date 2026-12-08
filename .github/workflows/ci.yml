@@ -26,3 +26,4 @@ jobs:
           grep -q 'tmo_install' site/install
           grep -q 'tmo_upgrade' site/upgrade
           grep -q 'cargo build' site/compile
+          git diff --exit-code -- site/install site/upgrade site/compile
