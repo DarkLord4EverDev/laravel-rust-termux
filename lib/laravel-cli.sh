@@ -16,7 +16,7 @@ tmo_backup_path() {
     local path="$1" backup
     [ -e "$path" ] || [ -L "$path" ] || return 0
     backup="$path.bak"
-    if [ -e "$backup" ] || [ -L "$backup" ]; then backup="$path.bak.$(date +%Y%m%d%H%M%S)"; fi
+    if [ -e "$backup" ] || [ -L "$backup" ]; then backup="$path.bak.$(date +%Y%m%d%H%M%S).$"; fi
     cp -a "$path" "$backup"
 }
 
@@ -49,6 +49,15 @@ tmo_install_cli() {
     checksum_url="$(jq -r --arg name "$asset.sha256" '.assets[]? | select(.name == $name) | .browser_download_url' "$metadata" | head -n 1)"
     rm -f "$metadata"
     [ -n "$tag" ] && [ -n "$archive_url" ] && [ -n "$checksum_url" ] || { tmo_fail "The official release has no expected Linux ARM64 archive/checksum."; return 1; }
+
+    if [ -x "$cli_bin" ]; then
+        local installed_version
+        installed_version="$( ( unset LD_PRELOAD; LARAVEL_CLI_DISABLE_UPDATE=1 "$cli_bin" --version ) 2>&1 || true )"
+        if printf '%s\\n' "$installed_version" | grep -Fq "$tag"; then
+            tmo_ok "Official Laravel CLI $tag is already installed; skipping replacement."
+            return 0
+        fi
+    fi
 
     stage="$(mktemp -d "$HOME/.laravel-stage.XXXXXX")"
     mkdir -p "$cli_dir"
