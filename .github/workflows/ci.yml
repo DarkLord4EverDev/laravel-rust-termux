@@ -46,6 +46,8 @@ jobs:
           grep -Fq 'sh -n "$stage/wrapper"' lib/laravel-cli.sh
           grep -Fq 'npm run dev:server' README.md
           grep -Fq 'npm run dev:server' site/index.html
+          ! grep -Fq 'laravel dev' README.md
+          ! grep -Fq 'laravel dev' site/index.html
           grep -Fq 'not verified yet' README.md
           grep -Fq 'not verified yet' site/index.html
           ! grep -R -F 'npm install -g' -- install.sh upgrade.sh compile.sh lib README.md site
