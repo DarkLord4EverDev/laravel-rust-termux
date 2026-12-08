@@ -6,6 +6,9 @@ case "$PREFIX" in /data/data/com.termux/files/usr|/data/user/0/com.termux/files/
 [ "$(uname -m)" = aarch64 ] || fail "Only Android ARM64 is supported."
 command -v cargo >/dev/null 2>&1 || fail "Install Rust first: pkg install rust."
 command -v git >/dev/null 2>&1 || fail "Install Git first: pkg install git."
+command -v pkg >/dev/null 2>&1 || fail "Termux pkg is unavailable."
+printf 'Preparing the native Bionic build dependencies.\\n'
+pkg install -y clang make openssl pkg-config sqlite
 
 APP_NAME="${1:-laravel-rust-app}"
 case "$APP_NAME" in ""|.*|*/*) fail "Pass a simple new directory name without slashes." ;; esac
