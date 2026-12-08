@@ -113,9 +113,7 @@ run_cli() (
     exec "\$CLI_BIN" "\$@"
 )
 
-run_cli "\$@"
-status=\$?
-[ "\$status" -eq 0 ] || exit "\$status"
+run_cli "\$@" || exit "\$?"
 
 if [ "\${1:-}" = "new" ]; then
     shift
