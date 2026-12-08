@@ -39,6 +39,8 @@ jobs:
           grep -Fq '#!${PREFIX}/bin/sh' lib/laravel-cli.sh
           grep -Fq '# TMO_WRAPPER_REVISION=2' lib/laravel-cli.sh
           grep -Fq 'readlink -f' lib/laravel-cli.sh
+          grep -Fq 'termux-tools' lib/laravel-cli.sh
+          grep -Fq 'sh -n "$stage/wrapper"' lib/laravel-cli.sh
           grep -Fq 'npm run dev:server' README.md
           grep -Fq 'npm run dev:server' site/index.html
           grep -Fq 'not verified yet' README.md
