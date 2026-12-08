@@ -18,15 +18,18 @@ footer{margin-top:56px;border-top:1px solid #29344b;padding-top:20px;color:#8792
 <p class="lead">A lightweight compatibility layer for Android ARM64. Keep the official Laravel Rust framework and CLI; use Termux's native Rust and Node.js toolchain.</p>
 <h2>Install</h2><p>Run from an Android ARM64 Termux session:</p>
 <pre><code>curl -fsSL https://laravel-rust-termux.pages.dev/install | bash</code></pre>
-<p>Then use Laravel's CLI:</p><pre><code>laravel new my-app --rust
+<p>Target workflow from the official Laravel Rust guide:</p>
+<pre><code>laravel new my-app --rust
 cd my-app
 laravel migrate
-laravel dev</code></pre>
-<section class="notice"><h2>Experimental compatibility status</h2>
-<p>The current Laravel CLI release provides a Linux ARM64 GNU binary, not an Android/Bionic binary. The installer stages and checksum-verifies that official binary, then patches the downloaded executable to use the glibc compatibility runtime installed by Termux. No file inside PREFIX/glibc/lib is modified.</p>
-<p>Vite Plus does not currently publish an Android native binding. The frontend commands npm run dev and npm run build are therefore not claimed as working on Termux. We will not ship an unverified native addon.</p></section>
+npm run dev
+npm run build</code></pre>
+<section class="notice"><h2>Verification status</h2>
+<p>The Laravel CLI commands, SQLite migrations, and Axum/Tokio backend server (<code>npm run dev:server</code>) are verified working on Termux. The frontend commands <code>npm run dev</code> and <code>npm run build</code> are <strong>not verified yet</strong>: Vite Plus does not currently publish the Android native binding required by its frontend tooling. The commands above show the intended workflow, not a claim that those two frontend commands work today.</p>
+<p>The official Laravel CLI release is Linux ARM64 GNU, not Android/Bionic. The installer stages and checksum-verifies that official binary, then patches only the downloaded executable to use Termux's glibc compatibility runtime. No file inside <code>$PREFIX/glibc/lib</code> is modified.</p></section>
 <h2>Maintenance</h2><pre><code>curl -fsSL https://laravel-rust-termux.pages.dev/upgrade | bash</code></pre>
-<p>Optional native Bionic source build (application skeleton, not CLI):</p>
+<h2>Optional native Bionic source build</h2>
+<p><code>/compile</code> clones and builds the official Laravel Rust application skeleton for Android/Bionic. It does not build the Laravel CLI. This optional route avoids the installer's glibc compatibility runtime and <code>patchelf</code>; it is independent of the normal CLI install flow.</p>
 <pre><code>curl -fsSL https://laravel-rust-termux.pages.dev/compile | bash -s -- my-app</code></pre>
 <h2>Safety</h2><ul><li>No modifications inside the glibc library directory.</li><li>Environment changes are scoped to the CLI child process.</li><li>No global npm packages.</li><li>Staged downloads, SHA-256 verification, backups, and atomic replacement.</li><li>Native Termux only; no proot or root required.</li></ul>
 <footer>Independent community project · Not affiliated with Laravel.<br><a href="https://github.com/DarkLord4EverDev/laravel-rust-termux">GitHub repository</a></footer>
