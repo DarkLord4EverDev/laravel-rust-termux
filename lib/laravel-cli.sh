@@ -17,7 +17,14 @@ tmo_backup_path() {
     [ -e "$path" ] || [ -L "$path" ] || return 0
     backup="$path.bak"
     if [ -e "$backup" ] || [ -L "$backup" ]; then
-        backup="$path.bak.$(date +%Y%m%d%H%M%S).$"
+        local stamp suffix
+        stamp="$(date +%Y%m%d%H%M%S)"
+        suffix=0
+        backup="$path.bak.$stamp"
+        while [ -e "$backup" ] || [ -L "$backup" ]; do
+            suffix=$((suffix + 1))
+            backup="$path.bak.$stamp.$suffix"
+        done
     fi
     cp -a "$path" "$backup"
 }
