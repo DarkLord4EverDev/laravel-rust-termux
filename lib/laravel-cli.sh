@@ -93,41 +93,80 @@ tmo_install_cli() {
     mv "$stage/laravel.bin" "$cli_bin"
 
     wrapper="$cli_dir/laravel"
-    cat > "$stage/wrapper" <<'WRAPPER'
-#!/data/data/com.termux/files/usr/bin/sh
-CLI_BIN="$HOME/.laravel/bin/laravel.bin"
+    cat > "$stage/wrapper" <<WRAPPER
+#!\${PREFIX}/bin/sh
+CLI_BIN="\$HOME/.laravel/bin/laravel.bin"
+
 run_cli() (
     unset LD_PRELOAD
     export LARAVEL_CLI_DISABLE_UPDATE=1
-    exec "$CLI_BIN" "$@"
+    exec "\$CLI_BIN" "\$@"
 )
-run_cli "$@"
-status=$?
-[ "$status" -eq 0 ] || exit "$status"
 
-if [ "${1:-}" = "new" ] && [ -n "${2:-}" ]; then
+run_cli "\$@"
+status=\$?
+[ "\$status" -eq 0 ] || exit "\$status"
+
+if [ "\${1:-}" = "new" ]; then
+    shift
     rust_app=0
-    for arg in "$@"; do [ "$arg" = "--rust" ] && rust_app=1; done
-    if [ "$rust_app" -eq 1 ]; then
-        app_path="$2"
-        case "$app_path" in /*) ;; *) app_path="$PWD/$app_path" ;; esac
-        if [ -f "$app_path/Cargo.toml" ]; then
-            printf '\nLaravel Rust · Termux configuration\n'
-            if grep -q 'database-postgres' "$app_path/Cargo.toml"; then
-                sed -i 's/"database-postgres"/"database-sqlite"/g' "$app_path/Cargo.toml"
+    app_name=
+    for arg in "\$@"; do
+        case "\$arg" in
+            --rust) rust_app=1 ;;
+            --*) ;;
+            *)
+                [ -n "\$app_name" ] || app_name="\$arg"
+                ;;
+        esac
+    done
+
+    if [ "\$rust_app" -eq 1 ] && [ -n "\$app_name" ]; then
+        case "\$app_name" in
+            /*) app_path="\$app_name" ;;
+            *) app_path="\$PWD/\$app_name" ;;
+        esac
+
+        if [ -d "\$app_path" ] &&
+           [ -f "\$app_path/Cargo.toml" ] &&
+           [ -f "\$app_path/.env" ] &&
+           { grep -q 'database-postgres' "\$app_path/Cargo.toml" ||
+             grep -q 'database-sqlite' "\$app_path/Cargo.toml"; }; then
+            printf '\\nLaravel Rust · Termux configuration\\n'
+
+            if grep -q 'database-postgres' "\$app_path/Cargo.toml"; then
+                sed -i 's/"database-postgres"/"database-sqlite"/g' "\$app_path/Cargo.toml"
             fi
-            mkdir -p "$app_path/storage/app"
-            if [ -f "$app_path/.env" ]; then
-                for setting in 'DB_CONNECTION=sqlite' 'DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc'; do
-                    key="${setting%%=*}"
-                    if grep -q "^$key=" "$app_path/.env"; then sed -i "s|^$key=.*|$setting|" "$app_path/.env"; else printf '%s\n' "$setting" >> "$app_path/.env"; fi
+
+            mkdir -p "\$app_path/storage/app"
+            for setting in 'DB_CONNECTION=sqlite' 'DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc'; do
+                key="\${setting%%=*}"
+                if grep -q "^\$key=" "\$app_path/.env"; then
+                    sed -i "s|^\$key=.*|\$setting|" "\$app_path/.env"
+                else
+                    printf '%s\\n' "\$setting" >> "\$app_path/.env"
+                fi
+            done
+
+            if command -v termux-fix-shebang >/dev/null 2>&1 &&
+               [ -d "\$app_path/node_modules/.bin" ]; then
+                for entry in "\$app_path/node_modules/.bin/"*; do
+                    [ -e "\$entry" ] || [ -L "\$entry" ] || continue
+                    resolved=\$(readlink -f -- "\$entry" 2>/dev/null) || continue
+                    case "\$resolved" in
+                        "\$app_path"/node_modules/*) ;;
+                        *) continue ;;
+                    esac
+                    [ -f "\$resolved" ] || continue
+                    IFS= read -r first_line < "\$resolved" || :
+                    case "\$first_line" in
+                        '#!'*) termux-fix-shebang "\$resolved" ;;
+                    esac
                 done
             fi
-            if command -v termux-fix-shebang >/dev/null 2>&1 && [ -d "$app_path/node_modules/.bin" ]; then
-                find "$app_path/node_modules/.bin" -type f -perm /111 -exec termux-fix-shebang {} +
-            fi
-            printf 'SQLite defaults configured. Run laravel migrate from the project directory.\n'
-            printf 'Vite Plus has no published Android binding yet; frontend commands remain unverified.\n'
+
+            printf 'SQLite defaults configured. Run laravel migrate from the project directory.\\n'
+            printf 'Vite Plus has no published Android binding yet; frontend commands remain unverified.\\n'
         fi
     fi
 fi
