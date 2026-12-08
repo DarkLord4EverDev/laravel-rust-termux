@@ -118,7 +118,7 @@ run_cli "\$@" || exit "\$?"
 if [ "\${1:-}" = "new" ]; then
     shift
     rust_app=0
-    app_path=
+    app_path=''
     for arg in "\$@"; do
         case "\$arg" in
             --rust)
@@ -129,12 +129,12 @@ if [ "\${1:-}" = "new" ]; then
             *)
                 if [ -z "\$app_path" ]; then
                     case "\$arg" in
-                        .|..) candidate= ;;
+                        .|..) candidate='' ;;
                         /*) candidate="\$arg" ;;
                         *) candidate="\$PWD/\$arg" ;;
                     esac
                     if [ -n "\$candidate" ] && [ -d "\$candidate" ]; then
-                        candidate=\$(CDPATH= cd -- "\$candidate" && pwd -P) || candidate=
+                        candidate=\$(CDPATH='' cd -- "\$candidate" && pwd -P) || candidate=''
                     fi
                     if [ -n "\$candidate" ] &&
                        [ -f "\$candidate/Cargo.toml" ] &&
