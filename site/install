@@ -122,76 +122,72 @@ status=\$?
 if [ "\${1:-}" = "new" ]; then
     shift
     rust_app=0
-    app_name=
-    skip_value=0
+    app_path=
     for arg in "\$@"; do
-        if [ "\$skip_value" -eq 1 ]; then
-            skip_value=0
-            continue
-        fi
         case "\$arg" in
-            --rust) rust_app=1 ;;
-            --branch|--database|--database-url|--github|--organization|--name|--path|--preset|--starter-kit|--stack|--template|--version)
-                skip_value=1
+            --rust)
+                rust_app=1
                 ;;
-            --*=*|--*) ;;
+            --*)
+                ;;
             *)
-                [ -n "\$app_name" ] || app_name="\$arg"
+                if [ -z "\$app_path" ]; then
+                    case "\$arg" in
+                        .|..) candidate= ;;
+                        /*) candidate="\$arg" ;;
+                        *) candidate="\$PWD/\$arg" ;;
+                    esac
+                    if [ -n "\$candidate" ] && [ -d "\$candidate" ]; then
+                        candidate=\$(CDPATH= cd -- "\$candidate" && pwd -P) || candidate=
+                    fi
+                    if [ -n "\$candidate" ] &&
+                       [ -f "\$candidate/Cargo.toml" ] &&
+                       [ -f "\$candidate/.env" ] &&
+                       { grep -q 'database-postgres' "\$candidate/Cargo.toml" ||
+                         grep -q 'database-sqlite' "\$candidate/Cargo.toml"; }; then
+                        app_path="\$candidate"
+                    fi
+                fi
                 ;;
         esac
     done
 
-    if [ "\$rust_app" -eq 1 ] && [ -n "\$app_name" ]; then
-        case "\$app_name" in
-            .|..) app_path= ;;
-            /*) app_path="\$app_name" ;;
-            *) app_path="\$PWD/\$app_name" ;;
-        esac
-        if [ -n "\$app_path" ] && [ -d "\$app_path" ]; then
-            app_path=\$(CDPATH= cd -- "\$app_path" && pwd -P) || app_path=
+    if [ "\$rust_app" -eq 1 ] && [ -n "\$app_path" ]; then
+        printf '\\nLaravel Rust · Termux configuration\\n'
+
+        if grep -q 'database-postgres' "\$app_path/Cargo.toml"; then
+            sed -i 's/"database-postgres"/"database-sqlite"/g' "\$app_path/Cargo.toml"
         fi
 
-        if [ -n "\$app_path" ] && [ -d "\$app_path" ] &&
-           [ -f "\$app_path/Cargo.toml" ] &&
-           [ -f "\$app_path/.env" ] &&
-           { grep -q 'database-postgres' "\$app_path/Cargo.toml" ||
-             grep -q 'database-sqlite' "\$app_path/Cargo.toml"; }; then
-            printf '\\nLaravel Rust · Termux configuration\\n'
-
-            if grep -q 'database-postgres' "\$app_path/Cargo.toml"; then
-                sed -i 's/"database-postgres"/"database-sqlite"/g' "\$app_path/Cargo.toml"
+        mkdir -p "\$app_path/storage/app"
+        for setting in 'DB_CONNECTION=sqlite' 'DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc'; do
+            key="\${setting%%=*}"
+            if grep -q "^\$key=" "\$app_path/.env"; then
+                sed -i "s|^\$key=.*|\$setting|" "\$app_path/.env"
+            else
+                printf '%s\\n' "\$setting" >> "\$app_path/.env"
             fi
+        done
 
-            mkdir -p "\$app_path/storage/app"
-            for setting in 'DB_CONNECTION=sqlite' 'DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc'; do
-                key="\${setting%%=*}"
-                if grep -q "^\$key=" "\$app_path/.env"; then
-                    sed -i "s|^\$key=.*|\$setting|" "\$app_path/.env"
-                else
-                    printf '%s\\n' "\$setting" >> "\$app_path/.env"
-                fi
+        if command -v termux-fix-shebang >/dev/null 2>&1 &&
+           [ -d "\$app_path/node_modules/.bin" ]; then
+            for entry in "\$app_path/node_modules/.bin/"*; do
+                [ -e "\$entry" ] || [ -L "\$entry" ] || continue
+                resolved=\$(readlink -f -- "\$entry" 2>/dev/null) || continue
+                case "\$resolved" in
+                    "\$app_path"/node_modules/*) ;;
+                    *) continue ;;
+                esac
+                [ -f "\$resolved" ] || continue
+                IFS= read -r first_line < "\$resolved" || :
+                case "\$first_line" in
+                    '#!'*) termux-fix-shebang "\$resolved" ;;
+                esac
             done
-
-            if command -v termux-fix-shebang >/dev/null 2>&1 &&
-               [ -d "\$app_path/node_modules/.bin" ]; then
-                for entry in "\$app_path/node_modules/.bin/"*; do
-                    [ -e "\$entry" ] || [ -L "\$entry" ] || continue
-                    resolved=\$(readlink -f -- "\$entry" 2>/dev/null) || continue
-                    case "\$resolved" in
-                        "\$app_path"/node_modules/*) ;;
-                        *) continue ;;
-                    esac
-                    [ -f "\$resolved" ] || continue
-                    IFS= read -r first_line < "\$resolved" || :
-                    case "\$first_line" in
-                        '#!'*) termux-fix-shebang "\$resolved" ;;
-                    esac
-                done
-            fi
-
-            printf 'SQLite defaults configured. Run laravel migrate from the project directory.\\n'
-            printf 'Vite Plus has no published Android binding yet; frontend commands remain unverified.\\n'
         fi
+
+        printf 'SQLite defaults configured. Run laravel migrate from the project directory.\\n'
+        printf 'Vite Plus has no published Android binding yet; frontend commands remain unverified.\\n'
     fi
 fi
 exit 0
@@ -203,6 +199,7 @@ WRAPPER
         return 1
     fi
 
+    chmod 755 "$stage/laravel.bin"
     [ ! -e "$cli_bin" ] || tmo_backup_path "$cli_bin"
     mv "$stage/laravel.bin" "$cli_bin"
     [ ! -e "$wrapper" ] || tmo_backup_path "$wrapper"
