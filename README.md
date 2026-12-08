@@ -64,7 +64,7 @@ The Android binding workflow is intentionally outside this PR and will be consid
 
 ## Optional native Bionic build
 
-The optional `/compile` endpoint (`compile.sh`) clones the official `laravel/rust` application skeleton, switches its Cargo database feature to SQLite, writes SQLite environment settings, and runs `cargo build` with Termux's native Bionic toolchain. It builds the **application skeleton, not the Laravel CLI**. This route is for users who want a pure Android/Bionic source build without the installer's glibc compatibility runtime or `patchelf`; it is separate from the normal CLI installer workflow.
+The optional `/compile` endpoint (`compile.sh`) clones the official `laravel/rust` application skeleton, switches its Cargo database feature to SQLite, writes SQLite environment settings, installs the native `clang`, `make`, OpenSSL, `pkg-config`, and SQLite build dependencies, then runs `cargo build` with Termux's Bionic toolchain. It builds the **application skeleton, not the Laravel CLI**. This route is for users who want a pure Android/Bionic source build without the installer's glibc compatibility runtime or `patchelf`; it is separate from the normal CLI installer workflow.
 
 ## Safety
 
