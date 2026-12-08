@@ -35,8 +35,8 @@ tmo_install_packages() {
     tmo_note "Installing Termux build and compatibility packages"
     pkg install -y glibc-repo
     pkg update -y
-    pkg install -y clang curl file git glibc jq make nodejs-lts openssl patchelf pkg-config rust sqlite xz-utils
-    for tool in curl jq patchelf sha256sum tar rustc cargo node npm; do
+    pkg install -y clang coreutils curl file git glibc jq make nodejs-lts openssl patchelf pkg-config rust sqlite termux-tools xz-utils
+    for tool in curl jq patchelf sha256sum tar rustc cargo node npm readlink termux-fix-shebang; do
         command -v "$tool" >/dev/null 2>&1 || { tmo_fail "Missing required command: $tool"; return 1; }
     done
     [ -x "$PREFIX/glibc/lib/ld-linux-aarch64.so.1" ] || { tmo_fail "glibc loader not found; no system library files were changed."; return 1; }
@@ -101,10 +101,6 @@ tmo_install_cli() {
         return 1
     fi
     cat "$stage/version.txt"
-
-    [ ! -e "$cli_bin" ] || tmo_backup_path "$cli_bin"
-    chmod 755 "$stage/laravel.bin"
-    mv "$stage/laravel.bin" "$cli_bin"
 
     cat > "$stage/wrapper" <<WRAPPER
 #!${PREFIX}/bin/sh
@@ -199,6 +195,14 @@ fi
 exit 0
 WRAPPER
     chmod 755 "$stage/wrapper"
+    if ! sh -n "$stage/wrapper"; then
+        rm -rf "$stage"
+        tmo_fail "Generated Laravel wrapper failed shell syntax validation; existing installation was left untouched."
+        return 1
+    fi
+
+    [ ! -e "$cli_bin" ] || tmo_backup_path "$cli_bin"
+    mv "$stage/laravel.bin" "$cli_bin"
     [ ! -e "$wrapper" ] || tmo_backup_path "$wrapper"
     mv "$stage/wrapper" "$wrapper"
 
