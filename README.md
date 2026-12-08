@@ -26,6 +26,19 @@ npm run dev
 npm run build
 ~~~
 
+## Verified backend workflow
+
+The currently verified Termux path is the Laravel CLI, SQLite migration flow, and Axum/Tokio backend server:
+
+~~~sh
+laravel new my-app --rust
+cd my-app
+laravel migrate
+npm run dev:server
+~~~
+
+This starts the backend server without claiming that the Vite Plus frontend tooling is operational.
+ 
 **Verification status:** the Laravel CLI commands, SQLite configuration/migrations, and Axum/Tokio backend server path (`npm run dev:server`) are verified working on Termux. **`npm run dev` and `npm run build` are not verified yet** because Vite Plus does not currently publish the Android native binding required by its frontend tooling. Do not treat the two frontend commands above as working until that binding is built, loaded, and tested on a physical Termux device.
 
 After a successful Rust scaffold, the wrapper configures SQLite only when the generated `Cargo.toml` and `.env` are present and the manifest declares a PostgreSQL or SQLite database feature. It creates `storage/app` without replacing an existing database file. It also resolves `node_modules/.bin` symlinks and fixes shebangs only on script targets inside that project's `node_modules` tree.
