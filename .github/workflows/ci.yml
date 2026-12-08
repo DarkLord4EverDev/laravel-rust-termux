@@ -18,9 +18,15 @@ jobs:
       - name: Install ShellCheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Validate shell syntax
-        run: bash -n install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh
+        run: |
+          bash -n install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh
+          awk '/cat > "\$stage\/wrapper" <<WRAPPER/ { capture=1; next } capture && /^WRAPPER$/ { exit } capture { print }' lib/laravel-cli.sh \
+            | sed 's|${PREFIX}|/data/data/com.termux/files/usr|g' > "$RUNNER_TEMP/laravel-wrapper"
+          sh -n "$RUNNER_TEMP/laravel-wrapper"
       - name: Run ShellCheck
-        run: shellcheck -s bash install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh site/install site/upgrade site/compile
+        run: |
+          shellcheck -s bash install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh site/install site/upgrade site/compile
+          shellcheck -s sh "$RUNNER_TEMP/laravel-wrapper"
       - name: Build Pages endpoints
         run: |
           bash build-site.sh
@@ -30,4 +36,12 @@ jobs:
           grep -q 'tmo_install' site/install
           grep -q 'tmo_upgrade' site/upgrade
           grep -q 'cargo build' site/compile
+          grep -Fq '#!\${PREFIX}/bin/sh' lib/laravel-cli.sh
+          grep -Fq '# TMO_WRAPPER_REVISION=2' lib/laravel-cli.sh
+          grep -Fq 'readlink -f' lib/laravel-cli.sh
+          grep -Fq 'npm run dev:server' README.md
+          grep -Fq 'npm run dev:server' site/index.html
+          grep -Fq 'not verified yet' README.md
+          grep -Fq 'not verified yet' site/index.html
+          ! grep -R -F 'npm install -g' -- install.sh upgrade.sh compile.sh lib README.md site
           git diff --exit-code -- site/install site/upgrade site/compile
