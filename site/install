@@ -27,6 +27,7 @@ tmo_install_packages() {
     pkg update -y
     tmo_note "Installing Termux build and compatibility packages"
     pkg install -y glibc-repo
+    pkg update -y
     pkg install -y clang curl file git glibc jq make nodejs-lts openssl patchelf pkg-config rust sqlite xz-utils
     for tool in curl jq patchelf sha256sum tar rustc cargo node npm; do
         command -v "$tool" >/dev/null 2>&1 || { tmo_fail "Missing required command: $tool"; return 1; }
