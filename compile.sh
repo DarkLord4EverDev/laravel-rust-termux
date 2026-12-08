@@ -7,13 +7,14 @@ case "$PREFIX" in /data/data/com.termux/files/usr|/data/user/0/com.termux/files/
 command -v cargo >/dev/null 2>&1 || fail "Install Rust first: pkg install rust."
 command -v git >/dev/null 2>&1 || fail "Install Git first: pkg install git."
 command -v pkg >/dev/null 2>&1 || fail "Termux pkg is unavailable."
-printf 'Preparing the native Bionic build dependencies.\\n'
-pkg install -y clang make openssl pkg-config sqlite
 
 APP_NAME="${1:-laravel-rust-app}"
 case "$APP_NAME" in ""|.*|*/*) fail "Pass a simple new directory name without slashes." ;; esac
 APP_DIR="$PWD/$APP_NAME"
 [ ! -e "$APP_DIR" ] || fail "$APP_DIR already exists; refusing to overwrite it."
+
+printf 'Preparing the native Bionic build dependencies.\\n'
+pkg install -y clang make openssl pkg-config sqlite
 
 printf 'Laravel Rust · native Termux source build\nTarget: aarch64-linux-android (Bionic)\nProject: %s\n' "$APP_DIR"
 git clone --depth 1 https://github.com/laravel/rust.git "$APP_DIR"
