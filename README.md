@@ -1,48 +1,62 @@
 # Laravel Rust for Termux
 
-A community adaptation of the Laravel Rust application skeleton for native development in Termux on Android. The goal is to build and run the application directly on Android without a proot Linux distribution.
+A small Termux compatibility layer for the official Laravel Rust toolchain. It does not fork or replace Laravel's framework, application skeleton, CLI, or frontend packages.
 
-> This is an independent, experimental community fork. It is not an official Laravel project.
+> Experimental: the official Laravel CLI is currently published as a Linux ARM64 GNU binary, not an Android/Bionic binary. The installer uses Termux's glibc compatibility package and patches only the downloaded CLI executable. It never edits files inside PREFIX/glibc/lib.
 
-## Current status
+## Install
 
-The framework and application skeleton have been compiled and the basic HTTP + SQLite runtime has been exercised on a physical Android ARM64 device running Termux. See docs/termux.md for tested scope and known gaps.
+Run in Termux on Android ARM64:
 
-## Quick start
+~~~sh
+curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+~~~
 
-Run the hosted installer from Termux:
+The installer prepares the Termux toolchain, stages and verifies the official Laravel CLI release, patches its ELF interpreter/RPATH against the installed glibc compatibility runtime, then installs a scoped wrapper.
 
-    curl -fsSL https://laravel-rust-termux.pages.dev/install | bash
+## Usage
 
-The installer lets you use a published Android ARM64 binary or compile on-device with Cargo. If no compatible release asset exists, it falls back to on-device compilation.
+~~~sh
+laravel --version
+laravel new my-app --rust
+cd my-app
+laravel migrate
+laravel dev
+~~~
 
-Or clone and install manually:
+After a successful Rust project scaffold, the wrapper switches the generated application's database feature from PostgreSQL to SQLite and writes the Termux-friendly SQLite URL. It also fixes shebangs on regular executable files under node_modules/.bin when termux-fix-shebang is available.
 
-    git clone --branch termux https://github.com/DarkLord4EverDev/laravel-rust-termux.git
-    cd laravel-rust-termux
-    bash scripts/termux-check.sh
-    bash scripts/termux-install.sh
+## Commands
 
-Start the server with bash scripts/termux-start.sh. It binds to localhost by default.
+| Endpoint | Purpose |
+| --- | --- |
+| /install | Install prerequisites and the official Laravel CLI |
+| /upgrade | Update Termux packages and atomically update the CLI |
+| /compile | Clone the official Laravel Rust application skeleton and compile it natively with Bionic |
 
-## Requirements
+~~~sh
+curl -fsSL https://laravel-rust-termux.pages.dev/upgrade | bash
+curl -fsSL https://laravel-rust-termux.pages.dev/compile | bash -s -- my-app
+~~~
 
-- Android with Termux installed from a supported source.
-- A 64-bit ARM device is the currently tested target.
-- Network access for cloning and downloading Cargo dependencies.
-- Sufficient free storage for Rust dependencies and build artifacts when compiling locally.
+## Frontend limitation
 
-## Documentation
+Vite Plus currently does not publish an Android native binding. The official release bundler also does not include Android in its shipped native-binding targets. Consequently, this repository does not claim that npm run dev or npm run build works on Termux yet, and it does not install a renamed or unverified .node binary. See the upstream bundling notes: https://github.com/voidzero-dev/vite-plus/blob/main/packages/core/BUNDLING.md.
 
-- Native Termux installation, compatibility, and troubleshooting: docs/termux.md
+The Android binding workflow is intentionally not enabled until the upstream loader/build path can be implemented and verified on a physical Termux device.
 
-## Upstream
+## Safety
 
-- Laravel Rust application skeleton: https://github.com/laravel/rust
-- Laravel Rust framework: https://github.com/laravel/rust-framework
+- No writes, replacements, or symlinks inside PREFIX/glibc/lib.
+- LD_PRELOAD and LARAVEL_CLI_DISABLE_UPDATE are scoped to the CLI child process.
+- No global npm installs.
+- Existing binaries and wrappers are backed up before replacement; updates are staged and tested before activation.
+- Existing Git history is retained. This is an independent community project, not an official Laravel project.
 
-Framework changes are intentionally kept upstream unless testing demonstrates a framework-level Android incompatibility.
+## Native Bionic build
+
+The optional /compile endpoint clones the official laravel/rust application skeleton, switches its Cargo database feature to SQLite, writes the SQLite environment settings, and runs cargo build with Termux's native toolchain. It does not build the closed-source Laravel CLI.
 
 ## License
 
-This fork retains the upstream project's license and notices. See LICENSE.
+MIT. See LICENSE.md.
