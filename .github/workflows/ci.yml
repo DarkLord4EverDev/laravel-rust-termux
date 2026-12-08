@@ -21,7 +21,8 @@ jobs:
         run: |
           bash -n install.sh upgrade.sh compile.sh build-site.sh lib/laravel-cli.sh
           awk '/cat > "\$stage\/wrapper" <<WRAPPER/ { capture=1; next } capture && /^WRAPPER$/ { exit } capture { print }' lib/laravel-cli.sh \
-            | sed 's|${PREFIX}|/data/data/com.termux/files/usr|g' > "$RUNNER_TEMP/laravel-wrapper"
+            | sed -e 's|${PREFIX}|/data/data/com.termux/files/usr|g' -e 's/\\\$/\$/g' -e 's/\\\\/\\/g' \
+            > "$RUNNER_TEMP/laravel-wrapper"
           sh -n "$RUNNER_TEMP/laravel-wrapper"
       - name: Run ShellCheck
         run: |
